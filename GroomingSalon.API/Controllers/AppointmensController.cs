@@ -93,9 +93,106 @@ public class AppointmentsController : ControllerBase
     // Получение всех записей салона (только администратор)
     [HttpGet("all")]
     [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> GetAllAppointments()
+    public async Task<IActionResult> GetAllAppointments(
+    [FromQuery] DateTime? dateFrom,
+    [FromQuery] DateTime? dateTo,
+    [FromQuery] uint? groomerId,
+    [FromQuery] uint? userId,
+    [FromQuery] uint? petId,
+    [FromQuery] uint? serviceId,
+    [FromQuery] string? status,
+    [FromQuery] string? search)
     {
-        var appointments = await _context.Appointments
+
+        if (dateFrom.HasValue && dateTo.HasValue &&
+            dateFrom.Value.Date > dateTo.Value.Date)
+        {
+            return BadRequest("Начальная дата не может быть позже конечной.");
+        }
+
+
+        var allowedStatuses = new[]
+        {
+        "booked",
+        "confirmed",
+        "completed",
+        "cancelled",
+        "no_show"
+    };
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            status = status.Trim().ToLowerInvariant();
+
+            if (!allowedStatuses.Contains(status))
+            {
+                return BadRequest("Указан недопустимый статус записи.");
+            }
+        }
+
+        IQueryable<Appointment> query = _context.Appointments
+            .AsNoTracking();
+
+        if (dateFrom.HasValue)
+        {
+            var from = dateFrom.Value.Date;
+
+            query = query.Where(a =>
+                a.StartDatetime >= from);
+        }
+
+        if (dateTo.HasValue)
+        {
+            var to = dateTo.Value.Date.AddDays(1);
+
+            query = query.Where(a =>
+                a.StartDatetime < to);
+        }
+
+        if (groomerId.HasValue)
+        {
+            query = query.Where(a =>
+                a.GroomerId == groomerId.Value);
+        }
+
+        if (userId.HasValue)
+        {
+            query = query.Where(a =>
+                a.UserId == userId.Value);
+        }
+
+        if (petId.HasValue)
+        {
+            query = query.Where(a =>
+                a.PetId == petId.Value);
+        }
+
+        if (serviceId.HasValue)
+        {
+            query = query.Where(a =>
+                a.ServiceId == serviceId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            query = query.Where(a =>
+                a.Status == status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            search = search.Trim();
+
+            query = query.Where(a =>
+                a.User.Name.Contains(search) ||
+                (a.User.Phone != null &&
+                 a.User.Phone.Contains(search)) ||
+                a.Groomer.Name.Contains(search) ||
+                a.Pet.Name.Contains(search) ||
+                a.Service.Name.Contains(search));
+        }
+
+        var appointments = await query
             .OrderBy(a => a.StartDatetime)
             .Select(a => new
             {
@@ -119,6 +216,7 @@ public class AppointmentsController : ControllerBase
 
         return Ok(appointments);
     }
+
 
     // Изменение статуса записи (только администратор)
     [HttpPut("{id}/status")]
