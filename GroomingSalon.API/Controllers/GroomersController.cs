@@ -24,50 +24,167 @@ public class GroomersController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetGroomers()
+    public async Task<IActionResult> GetGroomers(
+    [FromQuery] string? search,
+    [FromQuery] string? specialization,
+    [FromQuery] int? minExperience,
+    [FromQuery] int? maxExperience,
+    [FromQuery] bool? isActive)
     {
-        var groomers = await _context.Groomers
+        bool isAdmin = User.IsInRole("Admin");
+
+
+        if (isAdmin)
+        {
+            if (minExperience < 0 || maxExperience < 0)
+            {
+                return BadRequest(new
+                {
+                    message = "Стаж не может быть отрицательным."
+                });
+            }
+
+            if (minExperience.HasValue &&
+                maxExperience.HasValue &&
+                minExperience > maxExperience)
+            {
+                return BadRequest(new
+                {
+                    message = "Минимальный стаж не может превышать максимальный."
+                });
+            }
+        }
+
+        IQueryable<Groomer> query = _context.Groomers.AsNoTracking();
+
+        if (isAdmin)
+        {
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var term = search.Trim();
+
+                query = query.Where(g =>
+                    g.Name.Contains(term) ||
+                    g.Email.Contains(term) ||
+                    (g.Phone != null && g.Phone.Contains(term)));
+            }
+
+            if (!string.IsNullOrWhiteSpace(specialization))
+            {
+                var term = specialization.Trim();
+
+                query = query.Where(g =>
+                    g.Specialization != null &&
+                    g.Specialization.Contains(term));
+            }
+
+            if (minExperience.HasValue)
+            {
+                query = query.Where(g =>
+                    g.ExperienceYears.HasValue &&
+                    g.ExperienceYears.Value >= minExperience.Value);
+            }
+
+            if (maxExperience.HasValue)
+            {
+                query = query.Where(g =>
+                    g.ExperienceYears.HasValue &&
+                    g.ExperienceYears.Value <= maxExperience.Value);
+            }
+
+            if (isActive.HasValue)
+            {
+                query = query.Where(g => g.IsActive == isActive.Value);
+            }
+
+            var adminGroomers = await query
+                .OrderBy(g => g.Name)
+                .Select(g => new
+                {
+                    g.Id,
+                    g.Name,
+                    g.Email,
+                    g.Phone,
+                    g.Age,
+                    g.Education,
+                    g.ExperienceYears,
+                    g.Specialization,
+                    g.IsActive,
+                    g.ImageUrl,
+                    g.CreatedAt
+                })
+                .ToListAsync();
+
+            return Ok(adminGroomers);
+        }
+
+        var publicGroomers = await query
+            .Where(g => g.IsActive == true)
+            .OrderBy(g => g.Name)
             .Select(g => new
             {
                 g.Id,
                 g.Name,
-                g.Email,
-                g.Phone,
-                g.Age,
                 g.Education,
                 g.ExperienceYears,
                 g.Specialization,
-                g.IsActive,
-                g.ImageUrl,
-                g.CreatedAt
+                g.ImageUrl
             })
             .ToListAsync();
 
-        return Ok(groomers);
+        return Ok(publicGroomers);
     }
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetGroomer(uint id)
     {
-        var groomer = await _context.Groomers
-            .Where(g => g.Id == id)
+        bool isAdmin = User.IsInRole("Admin");
+
+        if (isAdmin)
+        {
+            var adminGroomer = await _context.Groomers
+                .AsNoTracking()
+                .Where(g => g.Id == id)
+                .Select(g => new
+                {
+                    g.Id,
+                    g.Name,
+                    g.Email,
+                    g.Phone,
+                    g.Age,
+                    g.Education,
+                    g.ExperienceYears,
+                    g.Specialization,
+                    g.IsActive,
+                    g.ImageUrl,
+                    g.CreatedAt
+                })
+                .FirstOrDefaultAsync();
+
+            return adminGroomer == null
+                ? NotFound()
+                : Ok(adminGroomer);
+        }
+
+        // Публичная карточка: только активные мастера.
+        var publicGroomer = await _context.Groomers
+            .AsNoTracking()
+            .Where(g => g.Id == id && g.IsActive == true)
             .Select(g => new
             {
                 g.Id,
                 g.Name,
-                g.Email,
-                g.Phone,
-                g.Age,
                 g.Education,
                 g.ExperienceYears,
                 g.Specialization,
-                g.IsActive,
-                g.ImageUrl,
-                g.CreatedAt
+                g.ImageUrl
             })
             .FirstOrDefaultAsync();
 
-        return groomer == null ? NotFound() : Ok(groomer);
+        return publicGroomer == null
+            ? NotFound()
+            : Ok(publicGroomer);
     }
 
     [Authorize(Roles = "Admin")]
@@ -130,7 +247,6 @@ public class GroomersController : ControllerBase
         groomer.ExperienceYears = dto.ExperienceYears;
         groomer.Specialization = dto.Specialization;
         groomer.IsActive = dto.IsActive;
-        // ImageUrl изменяется через ImagesController, чтобы не затереть его пустым значением DTO.
 
         if (!string.IsNullOrWhiteSpace(dto.Password))
         {
