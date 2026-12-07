@@ -196,6 +196,13 @@ public class GroomersController : ControllerBase
         if (await _context.Groomers.AnyAsync(g => g.Email == email))
             return Conflict(new { message = "Мастер с таким email уже существует." });
 
+        var invitationToken = Convert.ToBase64String(
+            System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+
+        var tokenHash = Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(invitationToken)));
+
         var groomer = new Groomer
         {
             Name = dto.Name.Trim(),
@@ -206,10 +213,11 @@ public class GroomersController : ControllerBase
             ExperienceYears = dto.ExperienceYears,
             Specialization = dto.Specialization,
             IsActive = true,
+            IsAccountActivated = false,
+            InvitationTokenHash = tokenHash,
+            InvitationExpiresAt = DateTime.UtcNow.AddHours(24),
             CreatedAt = DateTime.UtcNow
         };
-
-        groomer.PasswordHash = _passwordHasher.HashPassword(groomer, dto.Password);
 
         _context.Groomers.Add(groomer);
         await _context.SaveChangesAsync();
@@ -219,7 +227,8 @@ public class GroomersController : ControllerBase
             groomer.Id,
             groomer.Name,
             groomer.Email,
-            groomer.ImageUrl
+            groomer.ImageUrl,
+            invitationToken
         });
     }
 

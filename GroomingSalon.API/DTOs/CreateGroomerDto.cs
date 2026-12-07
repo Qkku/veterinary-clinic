@@ -14,9 +14,6 @@ public class CreateGroomerDto
     [StringLength(150)]
     public string Email { get; set; } = null!;
 
-    [Required]
-    [MinLength(8)]
-    public string Password { get; set; } = null!;
 
     [StringLength(30)]
     public string? Phone { get; set; }

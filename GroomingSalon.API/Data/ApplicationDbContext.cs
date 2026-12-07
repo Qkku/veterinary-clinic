@@ -163,6 +163,17 @@ public partial class ApplicationDbContext : DbContext
             entity.Property(e => e.ImageUrl)
                 .HasMaxLength(500)
                  .HasColumnName("image_url");
+            entity.Property(e => e.IsAccountActivated)
+                .HasDefaultValue(true)
+                  .HasColumnName("is_account_activated");
+
+            entity.Property(e => e.InvitationTokenHash)
+                .HasMaxLength(255)
+                .HasColumnName("invitation_token_hash");
+
+            entity.Property(e => e.InvitationExpiresAt)
+                .HasColumnType("datetime")
+                .HasColumnName("invitation_expires_at");
         }   );
 
         modelBuilder.Entity<GroomerSchedule>(entity =>

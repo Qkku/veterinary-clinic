@@ -9,8 +9,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using GroomingSalon.API.Services;
 using GroomingSalon.API.Hubs;
+using GroomingSalon.API.Models;
+using GroomingSalon.API.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.Configure<EmailSettings>(
+    builder.Configuration.GetSection("EmailSettings"));
+
+builder.Services.AddScoped<IEmailService, EmailService>();
 
 if (builder.Environment.IsDevelopment())
 {

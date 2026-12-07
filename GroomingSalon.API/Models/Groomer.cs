@@ -36,4 +36,10 @@ public partial class Groomer
     public virtual ICollection<Review> Reviews { get; set; } = new List<Review>();
 
     public string? ImageUrl { get; set; }
+
+    public bool IsAccountActivated { get; set; } = true;
+
+    public string? InvitationTokenHash { get; set; }
+
+    public DateTime? InvitationExpiresAt { get; set; }
 }
