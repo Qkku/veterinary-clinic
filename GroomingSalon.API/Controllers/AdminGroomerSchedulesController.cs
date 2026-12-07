@@ -101,6 +101,66 @@ public class AdminGroomerSchedulesController : ControllerBase
             }
         }
 
+        // Проверяем, не нарушает ли новый график существующие записи
+        var appointmentsQuery = _context.Appointments
+            .Where(a =>
+                a.GroomerId == groomerId &&
+                (a.Status == "booked" || a.Status == "confirmed") &&
+                a.EndDatetime > validFrom);
+
+        if (request.ValidTo.HasValue)
+        {
+            var validToExclusive = request.ValidTo.Value.Date.AddDays(1);
+
+            appointmentsQuery = appointmentsQuery
+                .Where(a => a.StartDatetime < validToExclusive);
+        }
+
+        var appointments = await appointmentsQuery.ToListAsync();
+
+        var conflicts = new List<object>();
+
+        foreach (var appointment in appointments)
+        {
+            int dayOfWeek = appointment.StartDatetime.DayOfWeek == DayOfWeek.Sunday
+                ? 7
+                : (int)appointment.StartDatetime.DayOfWeek;
+
+            var daySchedule = request.Days
+                .FirstOrDefault(d => d.DayOfWeek == dayOfWeek);
+
+            bool fitsSchedule = daySchedule != null &&
+                appointment.StartDatetime.Date >= validFrom &&
+                (!request.ValidTo.HasValue ||
+                 appointment.StartDatetime.Date <= request.ValidTo.Value.Date) &&
+                appointment.StartDatetime.Date == appointment.EndDatetime.Date &&
+                daySchedule.Intervals.Any(i =>
+                    appointment.StartDatetime.TimeOfDay >= i.StartTime &&
+                    appointment.EndDatetime.TimeOfDay <= i.EndTime);
+
+            if (!fitsSchedule)
+            {
+                conflicts.Add(new
+                {
+                    appointment.Id,
+                    appointment.StartDatetime,
+                    appointment.EndDatetime
+                });
+            }
+        }
+
+        if (conflicts.Count > 0)
+        {
+            return Conflict(new
+            {
+                message = "Невозможно изменить график: существуют записи вне нового рабочего времени.",
+                conflicts
+            });
+        }
+
+        await using var transaction =
+    await _context.Database.BeginTransactionAsync();
+
         // Завершаем прежний график перед датой нового
         var oldSchedules = await _context.GroomerSchedules
             .Where(s =>
@@ -115,12 +175,11 @@ public class AdminGroomerSchedulesController : ControllerBase
 
         // Удаляем будущие интервалы прежнего графика
         var futureSchedules = await _context.GroomerSchedules
-            .Where(s =>
-                s.GroomerId == groomerId &&
-                s.ValidFrom >= validFrom)
-            .ToListAsync();
-
-        _context.GroomerSchedules.RemoveRange(futureSchedules);
+    .Where(s =>
+        s.GroomerId == groomerId &&
+        s.ValidFrom >= validFrom &&
+        s.IsActive == true)
+    .ToListAsync();
 
         // Добавляем новые интервалы
         foreach (var day in request.Days)
@@ -142,6 +201,7 @@ public class AdminGroomerSchedulesController : ControllerBase
         }
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return Ok(new
         {
