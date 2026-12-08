@@ -105,11 +105,20 @@ public class AuthController : ControllerBase
         if (groomer == null)
             return Unauthorized(new { message = "Неверный email или пароль." });
 
+        if (!groomer.IsAccountActivated)
+        {
+            return StatusCode(403, new
+            {
+                message = "Сначала активируйте аккаунт по ссылке из письма."
+            });
+        }
+
         var verification = _groomerPasswordHasher.VerifyHashedPassword(
             groomer, groomer.PasswordHash, dto.Password);
 
         if (verification == PasswordVerificationResult.Failed)
             return Unauthorized(new { message = "Неверный email или пароль." });
+
 
         if (groomer.IsActive != true)
             return StatusCode(403, new

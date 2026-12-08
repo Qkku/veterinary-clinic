@@ -5,6 +5,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using GroomingSalon.API.Services;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace GroomingSalon.API.Controllers;
 
@@ -14,13 +18,19 @@ public class GroomersController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly IPasswordHasher<Groomer> _passwordHasher;
+    private readonly IEmailService _emailService;
+    private readonly IConfiguration _configuration;
 
     public GroomersController(
-        ApplicationDbContext context,
-        IPasswordHasher<Groomer> passwordHasher)
+    ApplicationDbContext context,
+    IPasswordHasher<Groomer> passwordHasher,
+    IEmailService emailService,
+    IConfiguration configuration)
     {
         _context = context;
         _passwordHasher = passwordHasher;
+        _emailService = emailService;
+        _configuration = configuration;
     }
 
     [HttpGet]
@@ -196,12 +206,11 @@ public class GroomersController : ControllerBase
         if (await _context.Groomers.AnyAsync(g => g.Email == email))
             return Conflict(new { message = "Мастер с таким email уже существует." });
 
-        var invitationToken = Convert.ToBase64String(
-            System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        var invitationToken = WebEncoders.Base64UrlEncode(
+            RandomNumberGenerator.GetBytes(32));
 
         var tokenHash = Convert.ToHexString(
-            System.Security.Cryptography.SHA256.HashData(
-                System.Text.Encoding.UTF8.GetBytes(invitationToken)));
+            SHA256.HashData(Encoding.UTF8.GetBytes(invitationToken)));
 
         var groomer = new Groomer
         {
@@ -219,16 +228,89 @@ public class GroomersController : ControllerBase
             CreatedAt = DateTime.UtcNow
         };
 
+        var temporaryPassword = Convert.ToBase64String(
+            RandomNumberGenerator.GetBytes(48));
+
+        groomer.PasswordHash = _passwordHasher.HashPassword(
+            groomer, temporaryPassword);
+
         _context.Groomers.Add(groomer);
         await _context.SaveChangesAsync();
+
+        var invitationUrl = _configuration["Frontend:GroomerInvitationUrl"];
+
+        if (string.IsNullOrWhiteSpace(invitationUrl))
+            return StatusCode(500, new
+            {
+                message = "Не настроена ссылка активации мастера."
+            });
+
+        var invitationLink =
+            $"{invitationUrl}?token={Uri.EscapeDataString(invitationToken)}";
+
+        await _emailService.SendEmailAsync(
+            groomer.Email,
+            "Приглашение в Grooming Salon",
+            $"""
+        <h2>Здравствуйте, {System.Net.WebUtility.HtmlEncode(groomer.Name)}!</h2>
+        <p>Вас пригласили в систему Grooming Salon в качестве мастера.</p>
+        <p>Для активации аккаунта и создания пароля перейдите по ссылке:</p>
+        <p><a href="{invitationLink}">Активировать аккаунт</a></p>
+        <p>Ссылка действительна в течение 24 часов.</p>
+        """);
 
         return CreatedAtAction(nameof(GetGroomer), new { id = groomer.Id }, new
         {
             groomer.Id,
             groomer.Name,
             groomer.Email,
-            groomer.ImageUrl,
-            invitationToken
+            message = "Мастер создан. Приглашение отправлено на почту."
+        });
+    }
+
+    [AllowAnonymous]
+    [HttpPost("activate")]
+    public async Task<IActionResult> ActivateGroomer(ActivateGroomerDto dto)
+    {
+        var tokenHash = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(dto.Token)));
+
+        var groomer = await _context.Groomers.FirstOrDefaultAsync(
+            g => g.InvitationTokenHash == tokenHash);
+
+        if (groomer == null)
+            return BadRequest(new
+            {
+                message = "Ссылка недействительна или уже использована."
+            });
+
+        if (groomer.InvitationExpiresAt == null ||
+            groomer.InvitationExpiresAt <= DateTime.UtcNow)
+        {
+            return BadRequest(new
+            {
+                message = "Срок действия ссылки истёк. Обратитесь к администратору."
+            });
+        }
+
+        if (groomer.IsAccountActivated)
+            return BadRequest(new
+            {
+                message = "Аккаунт уже активирован."
+            });
+
+        groomer.PasswordHash = _passwordHasher.HashPassword(
+            groomer, dto.Password);
+
+        groomer.IsAccountActivated = true;
+        groomer.InvitationTokenHash = null;
+        groomer.InvitationExpiresAt = null;
+
+        await _context.SaveChangesAsync();
+
+        return Ok(new
+        {
+            message = "Аккаунт мастера успешно активирован. Теперь можно войти."
         });
     }
 
