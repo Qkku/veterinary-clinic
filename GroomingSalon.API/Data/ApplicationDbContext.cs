@@ -390,6 +390,17 @@ public partial class ApplicationDbContext : DbContext
             entity.Property(e => e.ImageUrl)
                 .HasMaxLength(500)
                 .HasColumnName("image_url");
+            entity.Property(e => e.IsEmailConfirmed)
+                .HasDefaultValue(true)
+                 .HasColumnName("is_email_confirmed");
+
+            entity.Property(e => e.EmailConfirmationTokenHash)
+                .HasMaxLength(64)
+                .HasColumnName("email_confirmation_token_hash");
+
+            entity.Property(e => e.EmailConfirmationExpiresAt)
+                .HasColumnType("datetime")
+                .HasColumnName("email_confirmation_expires_at");
         });
 
         modelBuilder.Entity<Notification>(entity =>

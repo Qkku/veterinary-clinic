@@ -28,4 +28,10 @@ public partial class User
     public virtual ICollection<Review> Reviews { get; set; } = new List<Review>();
 
     public string? ImageUrl { get; set; }
+
+    public bool IsEmailConfirmed { get; set; } = true;
+
+    public string? EmailConfirmationTokenHash { get; set; }
+
+    public DateTime? EmailConfirmationExpiresAt { get; set; }
 }

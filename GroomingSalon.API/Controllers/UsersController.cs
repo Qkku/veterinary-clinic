@@ -5,6 +5,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.WebUtilities;
+using GroomingSalon.API.Services;
 
 namespace GroomingSalon.API.Controllers;
 
@@ -15,11 +19,19 @@ public class UsersController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
     private readonly IPasswordHasher<User> _passwordHasher;
+    private readonly IEmailService _emailService;
+    private readonly IConfiguration _configuration;
 
-    public UsersController(ApplicationDbContext context, IPasswordHasher<User> passwordHasher)
+    public UsersController(
+    ApplicationDbContext context,
+    IPasswordHasher<User> passwordHasher,
+    IEmailService emailService,
+    IConfiguration configuration)
     {
         _context = context;
         _passwordHasher = passwordHasher;
+        _emailService = emailService;
+        _configuration = configuration;
     }
 
     [HttpGet]
@@ -70,7 +82,13 @@ public class UsersController : ControllerBase
         var email = dto.Email.Trim();
 
         if (await _context.Users.AnyAsync(u => u.Email == email))
-            return Conflict(new { message = "Пользователь с таким email уже существует" });
+            return Conflict(new { message = "Пользователь с таким email уже существует." });
+
+        var token = WebEncoders.Base64UrlEncode(
+            RandomNumberGenerator.GetBytes(32));
+
+        var tokenHash = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
         var user = new User
         {
@@ -78,23 +96,68 @@ public class UsersController : ControllerBase
             Email = email,
             Phone = dto.Phone?.Trim(),
             IsAdmin = false,
+            IsEmailConfirmed = false,
+            EmailConfirmationTokenHash = tokenHash,
+            EmailConfirmationExpiresAt = DateTime.UtcNow.AddHours(24),
             CreatedAt = DateTime.UtcNow
         };
 
         user.PasswordHash = _passwordHasher.HashPassword(user, dto.Password);
+
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
 
+        var confirmationUrl = _configuration["Frontend:EmailConfirmationUrl"];
+
+        if (string.IsNullOrWhiteSpace(confirmationUrl))
+            return StatusCode(500, new { message = "Не настроена ссылка подтверждения почты." });
+
+        var confirmationLink =
+            $"{confirmationUrl}?token={Uri.EscapeDataString(token)}";
+
+        await _emailService.SendEmailAsync(
+            user.Email,
+            "Подтверждение регистрации — Grooming Salon",
+            $"""
+        <h2>Подтверждение электронной почты</h2>
+        <p>Для завершения регистрации перейдите по ссылке:</p>
+        <p><a href="{confirmationLink}">Подтвердить почту</a></p>
+        <p>Ссылка действительна в течение 24 часов.</p>
+        """);
+
         return StatusCode(StatusCodes.Status201Created, new
         {
-            user.Id,
-            user.Name,
-            user.Email,
-            user.Phone,
-            user.IsAdmin,
-            user.ImageUrl,
-            user.CreatedAt
+            message = "Аккаунт создан. Для завершения регистрации подтвердите почту по ссылке из письма.",
+            user.Email
         });
+    }
+
+    [HttpPost("confirm-email")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ConfirmEmail(ConfirmEmailDto dto)
+    {
+        var tokenHash = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(dto.Token)));
+
+        var user = await _context.Users.FirstOrDefaultAsync(
+            u => u.EmailConfirmationTokenHash == tokenHash);
+
+        if (user == null)
+            return BadRequest(new { message = "Ссылка недействительна или уже использована." });
+
+        if (user.EmailConfirmationExpiresAt == null ||
+            user.EmailConfirmationExpiresAt <= DateTime.UtcNow)
+        {
+            return BadRequest(new { message = "Срок действия ссылки истёк. Запросите новую ссылку." });
+        }
+
+        user.IsEmailConfirmed = true;
+        user.EmailConfirmationTokenHash = null;
+        user.EmailConfirmationExpiresAt = null;
+
+        await _context.SaveChangesAsync();
+
+        return Ok(new { message = "Электронная почта успешно подтверждена." });
     }
 
     [HttpPut("{id:int}")]

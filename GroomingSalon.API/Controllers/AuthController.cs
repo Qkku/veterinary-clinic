@@ -52,6 +52,14 @@ public class AuthController : ControllerBase
         if (verification == PasswordVerificationResult.Failed)
             return Unauthorized(new { message = "Неверный email или пароль." });
 
+        if (!user.IsEmailConfirmed)
+        {
+            return StatusCode(403, new
+            {
+                message = "Подтвердите электронную почту перед входом в аккаунт."
+            });
+        }
+
         // Проверка блокировки аккаунта
         if (user.IsBanned)
             return StatusCode(403, new
