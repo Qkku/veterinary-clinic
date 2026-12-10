@@ -34,4 +34,8 @@ public partial class User
     public string? EmailConfirmationTokenHash { get; set; }
 
     public DateTime? EmailConfirmationExpiresAt { get; set; }
+
+    public DateTime? EmailConfirmationLastSentAt { get; set; }
+
+    public int EmailConfirmationResendCount { get; set; } = 0;
 }

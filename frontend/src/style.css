@@ -217,3 +217,16 @@ img.service-photo {
 
 .admin-calendar-filters .calendar-past-legend{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#66647c;padding:0 4px}
 .admin-calendar-filters .calendar-past-legend i{width:15px;height:15px;border-radius:3px;display:inline-block}
+
+/* Email verification flow; matches the existing violet/white interface. */
+.email-verification-page{min-height:60vh;display:flex;align-items:center;justify-content:center}
+.email-verification-panel{width:min(100%,560px);margin:0 auto;text-align:center;padding:clamp(24px,5vw,46px);display:flex;flex-direction:column;align-items:center;gap:15px}
+.email-verification-panel h1{font-size:clamp(23px,3vw,31px);color:#322950;margin:4px 0 0}
+.email-verification-panel p{font-size:14px;line-height:1.75;color:#77748d;margin:0}
+.email-verification-icon{width:76px;height:76px;border-radius:50%;background:#ebe7fb;color:#7663c6;display:grid;place-items:center;font-size:36px;font-weight:700}
+.email-verification-icon.verified{background:#e8f6ed;color:#327b53}
+.email-verification-address{border:1px solid #e3dcf4;background:#faf9ff;border-radius:14px;padding:12px 20px;width:100%;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:4px}
+.email-verification-address span{font-size:11px;color:#8f88a3}
+.email-verification-address strong{font-size:15px;color:#5548b0}
+.email-verification-panel .email-verification-note{font-size:12px;color:#928d9f;line-height:1.55}
+.email-resend{display:flex;flex-direction:column;align-items:center;gap:10px}

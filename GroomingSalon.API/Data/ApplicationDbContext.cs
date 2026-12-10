@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using GroomingSalon.API.Models;
 using Microsoft.EntityFrameworkCore;
+using GroomingSalon.API.Models;
 
 namespace GroomingSalon.API.Data;
 
@@ -33,6 +34,8 @@ public partial class ApplicationDbContext : DbContext
     public virtual DbSet<GroomerPortfolio> GroomerPortfolios { get; set; }
 
     public virtual DbSet<LeaveRequest> LeaveRequests { get; set; }
+
+    public DbSet<EmailVerification> EmailVerifications { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -401,6 +404,13 @@ public partial class ApplicationDbContext : DbContext
             entity.Property(e => e.EmailConfirmationExpiresAt)
                 .HasColumnType("datetime")
                 .HasColumnName("email_confirmation_expires_at");
+            entity.Property(e => e.EmailConfirmationLastSentAt)
+                .HasColumnType("datetime")
+                 .HasColumnName("email_confirmation_last_sent_at");
+
+            entity.Property(e => e.EmailConfirmationResendCount)
+                .HasDefaultValue(0)
+                .HasColumnName("email_confirmation_resend_count");
         });
 
         modelBuilder.Entity<Notification>(entity =>
@@ -439,6 +449,45 @@ public partial class ApplicationDbContext : DbContext
                 .HasColumnName("created_at");
         });
 
+        modelBuilder.Entity<EmailVerification>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+
+            entity.ToTable("email_verifications");
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id");
+
+            entity.Property(e => e.UserId)
+                .HasColumnName("user_id");
+
+            entity.Property(e => e.UserType)
+                .HasMaxLength(20)
+                .HasColumnName("user_type");
+
+            entity.Property(e => e.TokenHash)
+                .HasMaxLength(255)
+                .HasColumnName("token_hash");
+
+            entity.Property(e => e.ExpiresAt)
+                .HasColumnType("datetime")
+                .HasColumnName("expires_at");
+
+            entity.Property(e => e.LastSentAt)
+                .HasColumnType("datetime")
+                .HasColumnName("last_sent_at");
+
+            entity.Property(e => e.ResendCount)
+                .HasDefaultValue(0)
+                .HasColumnName("resend_count");
+
+            entity.Property(e => e.IsUsed)
+                .HasDefaultValue(false)
+                .HasColumnName("is_used");
+
+            entity.HasIndex(e => new { e.UserId, e.UserType })
+                .HasDatabaseName("idx_email_verification_user");
+        });
 
         OnModelCreatingPartial(modelBuilder);
     }

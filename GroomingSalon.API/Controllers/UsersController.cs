@@ -1,3 +1,4 @@
+
 using GroomingSalon.API.Data;
 using GroomingSalon.API.DTOs;
 using GroomingSalon.API.Models;
@@ -23,10 +24,10 @@ public class UsersController : ControllerBase
     private readonly IConfiguration _configuration;
 
     public UsersController(
-    ApplicationDbContext context,
-    IPasswordHasher<User> passwordHasher,
-    IEmailService emailService,
-    IConfiguration configuration)
+        ApplicationDbContext context,
+        IPasswordHasher<User> passwordHasher,
+        IEmailService emailService,
+        IConfiguration configuration)
     {
         _context = context;
         _passwordHasher = passwordHasher;
@@ -99,7 +100,9 @@ public class UsersController : ControllerBase
             IsEmailConfirmed = false,
             EmailConfirmationTokenHash = tokenHash,
             EmailConfirmationExpiresAt = DateTime.UtcNow.AddHours(24),
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            EmailConfirmationLastSentAt = DateTime.UtcNow,
+            EmailConfirmationResendCount = 0
         };
 
         user.PasswordHash = _passwordHasher.HashPassword(user, dto.Password);
@@ -107,23 +110,40 @@ public class UsersController : ControllerBase
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
 
-        var confirmationUrl = _configuration["Frontend:EmailConfirmationUrl"];
+        var localUrl = _configuration["Frontend:LocalEmailConfirmationUrl"];
+        var publicUrl = _configuration["Frontend:PublicEmailConfirmationUrl"];
 
-        if (string.IsNullOrWhiteSpace(confirmationUrl))
-            return StatusCode(500, new { message = "Не настроена ссылка подтверждения почты." });
+        if (string.IsNullOrWhiteSpace(localUrl) ||
+            string.IsNullOrWhiteSpace(publicUrl))
+        {
+            return StatusCode(500, new
+            {
+                message = "Не настроены ссылки подтверждения почты."
+            });
+        }
 
-        var confirmationLink =
-            $"{confirmationUrl}?token={Uri.EscapeDataString(token)}";
+        var encodedToken = Uri.EscapeDataString(token);
+
+        var localLink = $"{localUrl}?token={encodedToken}";
+        var publicLink = $"{publicUrl}?token={encodedToken}";
 
         await _emailService.SendEmailAsync(
             user.Email,
             "Подтверждение регистрации — Grooming Salon",
             $"""
-        <h2>Подтверждение электронной почты</h2>
-        <p>Для завершения регистрации перейдите по ссылке:</p>
-        <p><a href="{confirmationLink}">Подтвердить почту</a></p>
-        <p>Ссылка действительна в течение 24 часов.</p>
-        """);
+            <h2>Подтверждение электронной почты</h2>
+            <p>Для завершения регистрации перейдите по одной из ссылок:</p>
+
+            <p>
+                <a href="{localLink}">Открыть локальную версию</a>
+            </p>
+
+            <p>
+                <a href="{publicLink}">Открыть через интернет</a>
+            </p>
+
+            <p>Ссылка действительна в течение 24 часов.</p>
+            """);
 
         return StatusCode(StatusCodes.Status201Created, new
         {
@@ -165,16 +185,19 @@ public class UsersController : ControllerBase
     public async Task<IActionResult> UpdateUser(uint id, User updatedUser)
     {
         var user = await _context.Users.FindAsync(id);
+
         if (user == null)
             return NotFound();
 
         var email = updatedUser.Email.Trim();
+
         if (await _context.Users.AnyAsync(u => u.Email == email && u.Id != id))
             return Conflict(new { message = "Этот email уже используется другим пользователем." });
 
         user.Name = updatedUser.Name.Trim();
         user.Email = email;
         user.Phone = updatedUser.Phone?.Trim();
+
         // ImageUrl меняется через ImagesController.
 
         await _context.SaveChangesAsync();
@@ -251,11 +274,13 @@ public class UsersController : ControllerBase
     public async Task<IActionResult> DeleteUser(uint id)
     {
         var user = await _context.Users.FindAsync(id);
+
         if (user == null)
             return NotFound();
 
         _context.Users.Remove(user);
         await _context.SaveChangesAsync();
+
         return NoContent();
     }
 }

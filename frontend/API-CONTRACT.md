@@ -1,16 +1,34 @@
-# Реальные API-маршруты объединённой версии
-- POST Users/register; POST Auth/login (user); POST Auth/groomer-login (groomer); GET Auth/me.
-- GET Services, GET Groomers — массивы.
-- GET/POST Pets — name, type (dog/cat), breed, age (целое или null), notes.
-- GET Schedule/available?date=YYYY-MM-DD&serviceId=1 — {date,serviceId,slots:[{time,groomers:[{id,name}]}]}.
-- POST Appointments — petId, serviceId, groomerId, startDatetime (YYYY-MM-DDTHH:mm:ss), comment.
-- GET Appointments (свои), GET Appointments/all (Admin), DELETE Appointments/{id} (Customer), PUT Appointments/{id}/status (Admin, {status}).
-- GET GroomerCabinet/schedule?date=... — {weekStart,weekEnd,days:[{date,schedules,timeOffs,appointments}]}.
-- GET/POST Reviews (POST {appointmentId,rating,text}); GET Reviews/pending, PATCH Reviews/{id}/moderate {status:approved|rejected}.
-- GET LeaveRequests/my, POST LeaveRequests {startDate,endDate,reason}; GET LeaveRequests, PATCH LeaveRequests/{id}/decision {status:approved|rejected}.
-- GET Schedule/admin?date=... — смены, отсутствие, активные записи.
-Все закрытые запросы используют Authorization: Bearer JWT. Последние методы модерации, отпусков и admin schedule добавлены в backend этой поставки; обязательна миграция database/upgrade.sql.
+# API-контракт существующего GroomingSalon.API
 
-### Единый вход и календарь администратора (обновление)
-`POST /api/Auth/login` принимает `{email,password}` для всех ролей. Ответ сохраняет существующую форму `token,user` либо `token,groomer`. Роль определяет сервер, `GET /api/Auth/me` восстанавливает профиль. Регистрация создаёт только клиента.
-`GET /api/Schedule/admin?date=YYYY-MM-DD` (Admin): массив строк с `groomerId`, `groomerName`, `startTime`, `endTime`, `kind` (`shift`, `leave`, `appointment`); для `shift` дополнительно `slotDurationMinutes`. Календарь запрашивает семь суток, не меняет серверный график.
+Frontend настроен на API из исходного архива backend. Backend не изменяется.
+
+## Авторизация
+- `POST /api/Users/register` — регистрация клиента: `{ name, email, phone, password }`.
+- `POST /api/Auth/login` — вход клиента/администратора: `{ email, password }`, ответ `{ token, user }`.
+- `POST /api/Auth/groomer-login` — вход грумера: `{ email, password }`, ответ `{ token, groomer }`.
+- `GET /api/Auth/me` — профиль клиента/администратора.
+- `GET /api/GroomerCabinet/me` — профиль грумера.
+- `POST /api/Users/confirm-email` — подтверждение почты: `{ token }`.
+- В текущем backend нет метода повторной отправки письма подтверждения.
+
+## Каталог
+- `GET /api/Services`, `GET /api/Groomers` — каталог.
+- `GET/POST/PUT/DELETE /api/Pets` — питомцы текущего клиента. Поля: `name`, `age`, `breed`, `size` (`small|medium|large`), `notes`; поля `type` в модели backend нет.
+- `GET /api/Schedule/available?date=YYYY-MM-DD&serviceId=...&groomerId=...` — свободные слоты.
+- `POST /api/Appointments` — `{ petId, serviceId, groomerId, startDatetime, comment }`.
+
+## Кабинеты
+- `GET /api/Appointments` — записи клиента; `GET /api/Appointments/all` — записи администратора с серверными фильтрами `dateFrom`, `dateTo`, `groomerId`, `userId`, `petId`, `serviceId`, `status`, `search`.
+- `DELETE /api/Appointments/{id}` — отмена клиентом.
+- `PUT /api/Appointments/{id}/status` — `{ status }`; поддерживаются `booked`, `confirmed`, `completed`, `cancelled`, `no_show`. Причина отмены в модели backend не предусмотрена.
+- `GET /api/GroomerCabinet/schedule?date=...` — недельное расписание грумера.
+- `GET /api/GroomerCabinet/reviews` — опубликованные отзывы грумера.
+- `GET/POST /api/Reviews`; `GET /api/Reviews/public`, `/all`, `/pending`; `PATCH /api/Reviews/{id}/moderate` — `{ status: approved|rejected }`.
+- `GET /api/LeaveRequests` (Admin), `GET /api/LeaveRequests/my` и `POST /api/LeaveRequests` (Groomer); `PATCH /api/LeaveRequests/{id}/decision` (Admin).
+- `GET/POST/PUT/DELETE /api/GroomerTimeOff` — периоды отсутствия; изменение/создание доступно администратору.
+- `GET/PUT /api/AdminGroomerSchedules/{groomerId}` — рабочий график конкретного мастера.
+- `GET /api/Notifications`, `PUT /api/Notifications/{id}/read`, `PUT /api/Notifications/read-all`.
+- `POST /api/Images/{category}/{id}` — загрузка изображения (multipart, поле `file`).
+- `GET /api/GroomerPortfolio/{groomerId}`, `DELETE /api/GroomerPortfolio/{id}`.
+
+Все защищённые методы используют `Authorization: Bearer <token>`.

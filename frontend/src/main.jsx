@@ -1,5 +1,6 @@
 import HeroSlider from './hero-slider';
 import ClientNotifications from './client-notifications';
+import { EmailPending, EmailVerifyPage, GroomerActivatePage } from './email-verification';
 import {PortfolioPage} from './portfolio';
 import {photoUrl} from './photo-field';
 import React, { useEffect, useState } from 'react';
@@ -67,10 +68,10 @@ function MasterRating({id,reviews,ready,error}){
 }
 
 function App(){
- const routePage=()=>/^portfolio\/\d+$/.test(location.hash.slice(2))?location.hash.slice(2):['home','services','masters','booking','success','cabinet'].includes(location.hash.slice(2))?location.hash.slice(2):'home';
+ const routePage=()=>location.pathname==='/confirm-email'?'verify-email':location.pathname==='/activate-groomer'?'activate-groomer':/^verify-email(?:\?|$)/.test(location.hash.slice(2))?'verify-email':/^portfolio\/\d+$/.test(location.hash.slice(2))?location.hash.slice(2):['home','services','masters','booking','success','cabinet','email-pending'].includes(location.hash.slice(2))?location.hash.slice(2):'home';
  const [page,setPage]=useState(routePage);
  useEffect(()=>{const sync=()=>setPage(routePage());window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync);},[]);
- useEffect(()=>{if(location.hash!=='#/'+page)history.replaceState(null,'','#/'+page);},[page]);
+ useEffect(()=>{if(page==='verify-email'||page==='activate-groomer')return;if(location.hash!=='#/'+page)history.replaceState(null,'','#/'+page);},[page]);
  const [returnToBooking,setReturnToBooking]=useState(false);
  const [preferredMaster,setPreferredMaster]=useState('');
  const [services,setServices]=useState([]);
@@ -90,6 +91,8 @@ function App(){
  const [authMode,setAuthMode]=useState('login');
  const [authForm,setAuthForm]=useState({name:'',email:'',phone:'',password:'',confirmPassword:''});
  const [authMessage,setAuthMessage]=useState('');
+ const [verificationEmail,setVerificationEmail]=useState('');
+ const [verificationSent,setVerificationSent]=useState(false);
  const [authErrors,setAuthErrors]=useState({});
  const [authTouched,setAuthTouched]=useState({});
  const [authLoading,setAuthLoading]=useState(false);
@@ -230,9 +233,11 @@ function App(){
     throw new Error(errorText);
    }
    if(authMode==='register'){
+    setVerificationEmail(payload.email);
+    setVerificationSent(data?.verificationEmailSent === true || data?.emailSent === true);
     changeAuthMode('login');
     setAuthForm(f=>({...f,name:'',phone:'',confirmPassword:'',password:''}));
-    setAuthMessage('Регистрация прошла успешно. Теперь войдите, используя email и пароль.');
+    go('email-pending');
    }
   }catch(error){setAuthMessage(error instanceof TypeError ? 'Нет соединения с сервером. Проверьте запуск Backend и адрес API.' : error.message || 'Не удалось выполнить запрос.');}
   finally{setAuthLoading(false);}
@@ -251,6 +256,9 @@ function App(){
   {page==='masters'&&<section className="section wrap page-section"><span className="eyebrow">ЗНАКОМЬТЕСЬ</span><h1 className="page-title">Наши <em>мастера</em></h1><p className="page-desc">Выберите специалиста, которому доверите своего питомца.</p><div className="master-grid">{groomers.map(g=><article className="master-card" key={g.id}><a className={'master-portrait master-profile-link '+g.color} href={'#/portfolio/'+g.id} aria-label={'Портфолио: '+g.name}>{g.imageUrl?<img className="catalog-photo" src={photoUrl(g.imageUrl)} alt={g.name}/>:<span>{g.initials}</span>}</a><h3><a className="master-name-link" href={'#/portfolio/'+g.id}>{g.name}</a></h3><p>{g.specialization}</p><MasterRating id={g.id} reviews={publicReviews} ready={reviewsReady} error={reviewError}/><div className="master-meta">Опыт {g.experience_years} лет</div><div className="portfolio-card-actions"><button className="btn btn-outline full" onClick={()=>go('booking',g.id)}>Выбрать время</button></div></article>)}</div></section>}
   {page.startsWith('portfolio/')&&<PortfolioPage key={page} id={page.split('/')[1]} onBack={()=>go('masters')} onBook={()=>go('booking',page.split('/')[1])}/>}
   {page==='booking'&&authUser&&roleOf(authUser)==='client'&&<Booking token={authToken} services={services} groomers={groomers} initialService={form.service_id} initialMaster={preferredMaster} onSuccess={()=>go('success')} onCabinet={()=>go('cabinet')}/>}
+  {page==='email-pending'&&<EmailPending email={verificationEmail} sent={verificationSent} onLogin={()=>go('cabinet')}/>}
+  {page==='verify-email'&&<EmailVerifyPage onCabinet={()=>go('cabinet')} onRetry={()=>go('cabinet')}/>}
+  {page==='activate-groomer'&&<GroomerActivatePage onLogin={()=>go('cabinet')}/>}
   {page==='success'&&<section className="section wrap success-page"><span className="eyebrow">ГОТОВО!</span><h1 className="page-title">Вы <em>записаны!</em></h1><p>Запись успешно создана. Она уже отображается в вашем личном кабинете.</p><div className="hero-actions"><button className="btn btn-dark" onClick={()=>go('cabinet')}>Мои записи</button><button className="btn btn-outline" onClick={()=>go('home')}>На главную</button></div></section>}
   {page==='cabinet'&&<section className="cabinet-content"><h1 className="cabinet-title">{authUser?(roleOf(authUser)==='admin'?'Панель администратора':roleOf(authUser)==='groomer'?'Кабинет мастера':'Личный кабинет'):'Вход в личный кабинет'}</h1><p className="page-desc">{authUser ? (roleOf(authUser) === 'client' ? "Управляй своим аккаунтом даже лапками." : "Управляйте своим аккаунтом.") : returnToBooking ? "Войдите или зарегистрируйтесь, чтобы продолжить запись." : "Войдите в аккаунт или зарегистрируйтесь."}</p>
    {authToken&&profileState!=='ready' ? <div className="panel profile-panel" style={{maxWidth:'560px',margin:'0 auto'}}>{profileState==='error'?<><p role="alert" className="field-error">Не удалось проверить профиль: {profileError}</p><button className="btn btn-dark" onClick={()=>retryProfile(v=>v+1)}>Повторить</button></>:<p>Проверяем аккаунт…</p>}<button className="btn btn-outline" onClick={logout}>Выйти</button></div> : !authUser ? <div className="panel profile-panel" style={{maxWidth:'560px',margin:'0 auto'}}>

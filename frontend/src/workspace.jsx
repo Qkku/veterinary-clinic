@@ -35,20 +35,20 @@ function BreedField({type,value,onChange}){
     </div>
   </div>
 }
-const emptyPet={name:'',type:'dog',breed:'',age:'',comment:''};
+const emptyPet={name:'',size:'medium',breed:'',age:'',comment:''};
 function PetForm({save,pet,onClose}){
   const [photo,setPhoto]=useState(null);
-  const [p,set]=useState(()=>pet?{name:pet.name||'',type:pet.type||'unknown',breed:pet.breed||'',age:pet.age??'',comment:pet.notes??pet.comment??''}:emptyPet);
+  const [p,set]=useState(()=>pet?{name:pet.name||'',size:pet.size||'medium',breed:pet.breed||'',age:pet.age??'',comment:pet.notes??pet.comment??''}:emptyPet);
   const f=(k,v)=>set(x=>({...x,[k]:v}));
   return <form className="pet-editor" onSubmit={async e=>{
     e.preventDefault();
-    const body={name:p.name.trim(),type:p.type,notes:p.comment.trim(),breed:p.breed.trim(),age:p.age===''?null:Number(p.age),...(pet?{size:pet.size??null}:{})};
+    const body={name:p.name.trim(),size:p.size,notes:p.comment.trim(),breed:p.breed.trim(),age:p.age===''?null:Number(p.age)};
     if(await save(pet?`${routes.pets}/${pet.id}`:routes.pets,pet?'PUT':'POST',body,photo,pet?.id))onClose();
   }}>
     <h3>{pet?'Редактирование питомца':'Новый питомец'}</h3>
     <label>Кличка<input required maxLength={100} value={p.name} onChange={e=>f('name',e.target.value)}/></label>
-    <label>Вид<select value={p.type} onChange={e=>set({...p,type:e.target.value,breed:''})}>{p.type==='unknown'&&<option value="unknown">Не указан</option>}<option value="dog">Собака</option><option value="cat">Кошка</option></select></label>
-    <BreedField type={p.type} value={p.breed} onChange={v=>f('breed',v)}/>
+    <label>Размер<select required value={p.size} onChange={e=>f('size',e.target.value)}><option value="small">Маленький</option><option value="medium">Средний</option><option value="large">Большой</option></select></label>
+    <BreedField type="all" value={p.breed} onChange={v=>f('breed',v)}/>
     <label>Возраст (лет)<input type="number" min="0" max="40" step="1" value={p.age} onChange={e=>f('age',e.target.value)}/></label>
     <label>Особенности питомца<textarea maxLength={1000} rows={4} placeholder="Повадки, аллергии, точный возраст, особенности породы" value={p.comment} onChange={e=>f('comment',e.target.value)}/></label>
     <PhotoField current={pet?.imageUrl} file={photo} onChange={setPhoto} hint="Добавьте фотографию своего шерстяного друга"/>
@@ -60,7 +60,7 @@ function ClientPets({state,save}){
   return <div className="client-pets">
     {state.loading?<p className="hint">Загрузка…</p>:state.error?<p className="field-error" role="alert">{state.error}</p>:!state.items.length?<p className="hint">У вас пока нет питомцев.</p>:null}
     {state.items.map(p=><article className="pet-card" key={p.id}>
-      <b>{p.name}</b><p>{[p.type==='dog'?'Собака':p.type==='cat'?'Кошка':'',p.breed,p.age!=null?`Возраст: ${p.age} лет`:'Возраст не указан'].filter(Boolean).join(' · ')}</p>
+      <b>{p.name}</b><p>{[p.size==='small'?'Маленький':p.size==='medium'?'Средний':p.size==='large'?'Большой':'',p.breed,p.age!=null?`Возраст: ${p.age} лет`:'Возраст не указан'].filter(Boolean).join(' · ')}</p>
       {(p.notes||p.comment)&&<p>{p.notes||p.comment}</p>}
       {p.imageUrl&&<img className="photo-preview" src={photoUrl(p.imageUrl)} alt={`Фото ${p.name}`}/>}
       <div className="pet-actions"><button type="button" className="pet-link" onClick={()=>E({mode:'edit',pet:p})}>Редактировать</button><button type="button" className="pet-link" onClick={async()=>{if(window.confirm(`Удалить питомца «${p.name}»? Связанные записи и история посещений также могут быть удалены.`)){if(await save(`${routes.pets}/${p.id}`,'DELETE')&&editor?.pet?.id===p.id)E(null);}}}>Удалить</button></div>
