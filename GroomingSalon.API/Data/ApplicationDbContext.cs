@@ -101,7 +101,7 @@ public partial class ApplicationDbContext : DbContext
                 .HasColumnName("start_datetime");
             entity.Property(e => e.Status)
                 .HasDefaultValueSql("'booked'")
-                .HasColumnType("enum('booked','confirmed','completed','cancelled','no_show')")
+                .HasColumnType("enum('booked','completed','cancelled','no_show')")
                 .HasColumnName("status");
             entity.Property(e => e.UserId).HasColumnName("user_id");
 

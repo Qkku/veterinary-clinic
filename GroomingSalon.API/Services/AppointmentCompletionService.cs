@@ -33,8 +33,7 @@ public class AppointmentCompletionService : BackgroundService
 
                 var appointments = await context.Appointments
                     .Where(a =>
-                        (a.Status == "booked" ||
-                         a.Status == "confirmed") &&
+                        (a.Status == "booked") &&
                         a.EndDatetime <= completionTime)
                     .ToListAsync(stoppingToken);
 

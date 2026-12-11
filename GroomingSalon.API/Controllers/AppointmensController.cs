@@ -114,7 +114,6 @@ public class AppointmentsController : ControllerBase
         var allowedStatuses = new[]
         {
         "booked",
-        "confirmed",
         "completed",
         "cancelled",
         "no_show"
@@ -228,7 +227,6 @@ public class AppointmentsController : ControllerBase
         var allowedStatuses = new[]
         {
         "booked",
-        "confirmed",
         "completed",
         "cancelled",
         "no_show"
@@ -277,8 +275,8 @@ public class AppointmentsController : ControllerBase
                         .Where(a =>
                             a.UserId == appointment.UserId &&
                             a.StartDatetime > DateTime.Now &&
-                            (a.Status == "booked" ||
-                             a.Status == "confirmed"))
+                            a.Status == "booked"
+                        )
                         .ToListAsync();
 
                     foreach (var futureAppointment in futureAppointments)
@@ -352,6 +350,9 @@ public class AppointmentsController : ControllerBase
             if (pet == null)
                 return BadRequest("Питомец не найден или принадлежит другому пользователю.");
 
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE pets SET id = id WHERE id = {pet.Id}");
+
             var service = await _context.Services.FirstOrDefaultAsync(s =>
                 s.Id == appointment.ServiceId && s.IsActive == true);
 
@@ -393,14 +394,25 @@ public class AppointmentsController : ControllerBase
             if (hasTimeOff)
                 return Conflict("Мастер отсутствует в выбранное время.");
 
-            bool hasAppointment = await _context.Appointments.AnyAsync(a =>
+
+            bool groomerBusy = await _context.Appointments.AnyAsync(a =>
                 a.GroomerId == groomer.Id &&
-                (a.Status == "booked" || a.Status == "confirmed") &&
+                a.Status == "booked" &&
                 a.StartDatetime < end &&
                 a.EndDatetime > start);
 
-            if (hasAppointment)
+            if (groomerBusy)
                 return Conflict("Это время уже занято. Выберите другой слот.");
+
+
+            bool petBusy = await _context.Appointments.AnyAsync(a =>
+                a.PetId == pet.Id &&
+                a.Status == "booked" &&
+                a.StartDatetime < end &&
+                a.EndDatetime > start);
+
+            if (petBusy)
+                return Conflict("Этот питомец уже записан на выбранное время.");
 
             appointment.Id = 0;
             appointment.UserId = userId;
@@ -445,8 +457,7 @@ public class AppointmentsController : ControllerBase
         if (appointment == null)
             return NotFound("Запись не найдена.");
 
-        if (appointment.Status != "booked" &&
-            appointment.Status != "confirmed")
+        if (appointment.Status != "booked") 
             return Conflict("Эту запись нельзя отменить.");
 
         if (appointment.StartDatetime <= DateTime.Now)

@@ -64,7 +64,7 @@ public class ScheduleService
             .Where(a =>
                 a.StartDatetime < nextDay &&
                 a.EndDatetime > date &&
-                (a.Status == "booked" || a.Status == "confirmed") &&
+                (a.Status == "booked") &&
                 groomers.Select(g => g.Id).Contains(a.GroomerId))
             .ToListAsync();
 

@@ -105,7 +105,7 @@ public class AdminGroomerSchedulesController : ControllerBase
         var appointmentsQuery = _context.Appointments
             .Where(a =>
                 a.GroomerId == groomerId &&
-                (a.Status == "booked" || a.Status == "confirmed") &&
+                (a.Status == "booked") &&
                 a.EndDatetime > validFrom);
 
         if (request.ValidTo.HasValue)

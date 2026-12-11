@@ -232,7 +232,7 @@ public class UsersController : ControllerBase
         var futureAppointments = await _context.Appointments
             .Where(a => a.Pet.UserId == id
                 && a.StartDatetime > DateTime.Now
-                && (a.Status == "booked" || a.Status == "confirmed"))
+                && (a.Status == "booked"))
             .ToListAsync();
 
         foreach (var appointment in futureAppointments)
