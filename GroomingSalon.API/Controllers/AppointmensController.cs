@@ -331,7 +331,8 @@ public class AppointmentsController : ControllerBase
             return BadRequest("Запись доступна максимум на 3 месяца вперёд.");
 
         await using var transaction =
-            await _context.Database.BeginTransactionAsync();
+        await _context.Database.BeginTransactionAsync(
+        System.Data.IsolationLevel.Serializable);
 
         try
         {
