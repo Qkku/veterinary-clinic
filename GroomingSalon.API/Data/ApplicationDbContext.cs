@@ -37,6 +37,8 @@ public partial class ApplicationDbContext : DbContext
 
     public DbSet<EmailVerification> EmailVerifications { get; set; }
 
+    public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<GroomerPortfolio>(entity =>
@@ -488,6 +490,45 @@ public partial class ApplicationDbContext : DbContext
 
             entity.HasIndex(e => new { e.UserId, e.UserType })
                 .HasDatabaseName("idx_email_verification_user");
+        });
+
+        modelBuilder.Entity<PasswordResetToken>(entity =>
+        {
+            entity.ToTable("password_reset_tokens");
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id");
+
+            entity.Property(e => e.UserId)
+                .HasColumnName("user_id");
+
+            entity.Property(e => e.UserType)
+                .HasColumnType("enum('user','groomer')")
+                .HasColumnName("user_type");
+
+            entity.Property(e => e.TokenHash)
+                .HasMaxLength(255)
+                .HasColumnName("token_hash");
+
+            entity.Property(e => e.ExpiresAt)
+                .HasColumnType("datetime")
+                .HasColumnName("expires_at");
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnType("datetime")
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnName("created_at");
+
+            entity.Property(e => e.IsUsed)
+                .HasColumnName("is_used");
+
+            entity.HasIndex(e => new { e.UserId, e.UserType })
+                .HasDatabaseName("idx_password_reset_user");
+
+            entity.HasIndex(e => e.TokenHash)
+                .HasDatabaseName("idx_password_reset_token");
         });
 
         OnModelCreatingPartial(modelBuilder);
