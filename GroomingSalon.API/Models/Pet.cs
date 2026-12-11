@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 using System.Collections.Generic;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 
@@ -6,7 +7,6 @@ namespace GroomingSalon.API.Models;
 
 public partial class Pet
 {
-
     public uint Id { get; set; }
 
     public uint UserId { get; set; }
@@ -17,7 +17,7 @@ public partial class Pet
 
     public string? Breed { get; set; }
 
-    public string? Size { get; set; }
+    public string Type { get; set; } = "dog";
 
     public string? Notes { get; set; }
 

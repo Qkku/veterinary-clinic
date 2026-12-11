@@ -271,9 +271,10 @@ public partial class ApplicationDbContext : DbContext
             entity.Property(e => e.Notes)
                 .HasColumnType("text")
                 .HasColumnName("notes");
-            entity.Property(e => e.Size)
-                .HasColumnType("enum('small','medium','large')")
-                .HasColumnName("size");
+            entity.Property(e => e.Type)
+                .HasColumnType("enum('cat','dog')")
+                .HasDefaultValueSql("'dog'")
+                .HasColumnName("type");
             entity.Property(e => e.UserId).HasColumnName("user_id");
 
             entity.HasOne(d => d.User).WithMany(p => p.Pets)

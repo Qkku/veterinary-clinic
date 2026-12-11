@@ -167,7 +167,7 @@ public class GroomerCabinetController : ControllerBase
                         a.Pet.Name,
                         a.Pet.Age,
                         a.Pet.Breed,
-                        a.Pet.Size,
+                        a.Pet.Type,
                         a.Pet.Notes
                     },
 

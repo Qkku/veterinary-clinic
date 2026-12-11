@@ -1,4 +1,6 @@
+
 using System.Security.Claims;
+using System.ComponentModel.DataAnnotations;
 using GroomingSalon.API.Data;
 using GroomingSalon.API.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -37,7 +39,7 @@ public class PetsController : ControllerBase
                 p.Name,
                 p.Age,
                 p.Breed,
-                p.Size,
+                p.Type,
                 p.Notes,
                 p.ImageUrl,
                 p.CreatedAt
@@ -62,7 +64,7 @@ public class PetsController : ControllerBase
                 p.Name,
                 p.Age,
                 p.Breed,
-                p.Size,
+                p.Type,
                 p.Notes,
                 p.ImageUrl,
                 p.CreatedAt
@@ -73,51 +75,74 @@ public class PetsController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreatePet(Pet pet)
+    public async Task<IActionResult> CreatePet(PetCreateDto dto)
     {
         if (!TryGetUserId(out var userId))
             return Unauthorized();
 
-        pet.Id = 0;
-        pet.UserId = userId;
-        pet.CreatedAt = DateTime.UtcNow;
-        pet.ImageUrl = null; // Фото загружается отдельным запросом после создания питомца.
+        if (dto.Type is not ("cat" or "dog"))
+            return BadRequest(new
+            {
+                message = "Тип питомца должен быть cat или dog."
+            });
+
+        var pet = new Pet
+        {
+            UserId = userId,
+            Name = dto.Name.Trim(),
+            Age = dto.Age,
+            Breed = dto.Breed?.Trim(),
+            Type = dto.Type,
+            Notes = dto.Notes?.Trim(),
+            CreatedAt = DateTime.UtcNow
+        };
 
         _context.Pets.Add(pet);
         await _context.SaveChangesAsync();
 
-        return CreatedAtAction(nameof(GetPet), new { id = pet.Id }, new
-        {
-            pet.Id,
-            pet.UserId,
-            pet.Name,
-            pet.Age,
-            pet.Breed,
-            pet.Size,
-            pet.Notes,
-            pet.ImageUrl,
-            pet.CreatedAt
-        });
+        return CreatedAtAction(
+            nameof(GetPet),
+            new { id = pet.Id },
+            new
+            {
+                pet.Id,
+                pet.UserId,
+                pet.Name,
+                pet.Age,
+                pet.Breed,
+                pet.Type,
+                pet.Notes,
+                pet.ImageUrl,
+                pet.CreatedAt
+            });
     }
 
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> UpdatePet(uint id, Pet updatedPet)
+    public async Task<IActionResult> UpdatePet(
+        uint id,
+        PetUpdateDto dto)
     {
         if (!TryGetUserId(out var userId))
             return Unauthorized();
 
         var pet = await _context.Pets
-            .FirstOrDefaultAsync(p => p.Id == id && p.UserId == userId);
+            .FirstOrDefaultAsync(p =>
+                p.Id == id && p.UserId == userId);
 
         if (pet == null)
             return NotFound();
 
-        pet.Name = updatedPet.Name;
-        pet.Age = updatedPet.Age;
-        pet.Breed = updatedPet.Breed;
-        pet.Size = updatedPet.Size;
-        pet.Notes = updatedPet.Notes;
-        // ImageUrl здесь не меняем: он управляется ImagesController.
+        if (dto.Type is not ("cat" or "dog"))
+            return BadRequest(new
+            {
+                message = "Тип питомца должен быть cat или dog."
+            });
+
+        pet.Name = dto.Name.Trim();
+        pet.Age = dto.Age;
+        pet.Breed = dto.Breed?.Trim();
+        pet.Type = dto.Type;
+        pet.Notes = dto.Notes?.Trim();
 
         await _context.SaveChangesAsync();
 
@@ -128,7 +153,7 @@ public class PetsController : ControllerBase
             pet.Name,
             pet.Age,
             pet.Breed,
-            pet.Size,
+            pet.Type,
             pet.Notes,
             pet.ImageUrl,
             pet.CreatedAt
@@ -142,7 +167,8 @@ public class PetsController : ControllerBase
             return Unauthorized();
 
         var pet = await _context.Pets
-            .FirstOrDefaultAsync(p => p.Id == id && p.UserId == userId);
+            .FirstOrDefaultAsync(p =>
+                p.Id == id && p.UserId == userId);
 
         if (pet == null)
             return NotFound();
@@ -152,4 +178,26 @@ public class PetsController : ControllerBase
 
         return NoContent();
     }
+}
+
+public class PetCreateDto
+{
+    [Required]
+    [StringLength(100)]
+    public string Name { get; set; } = string.Empty;
+
+    public byte? Age { get; set; }
+
+    [StringLength(100)]
+    public string? Breed { get; set; }
+
+    [Required]
+    [RegularExpression("^(cat|dog)$")]
+    public string Type { get; set; } = "dog";
+
+    public string? Notes { get; set; }
+}
+
+public class PetUpdateDto : PetCreateDto
+{
 }
