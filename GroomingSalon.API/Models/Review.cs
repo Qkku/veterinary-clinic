@@ -26,4 +26,6 @@ public partial class Review
     public virtual Groomer Groomer { get; set; } = null!;
 
     public virtual User User { get; set; } = null!;
+
+    public string? ImageUrl { get; set; }
 }

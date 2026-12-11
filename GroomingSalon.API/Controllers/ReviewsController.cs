@@ -47,6 +47,7 @@ public class ReviewsController : ControllerBase
                 r.AppointmentId,
                 r.Rating,
                 r.Text,
+                r.ImageUrl,
                 r.CreatedAt
             })
             .ToListAsync();
@@ -73,6 +74,7 @@ public class ReviewsController : ControllerBase
                 r.AppointmentId,
                 r.Rating,
                 r.Text,
+                r.ImageUrl,
                 r.CreatedAt
             })
             .FirstOrDefaultAsync();
@@ -130,8 +132,15 @@ public class ReviewsController : ControllerBase
         return CreatedAtAction(
             nameof(GetReview),
             new { id = review.Id },
-            new { id = review.Id });
-    }
+            new
+            {
+                id = review.Id,
+                review.Rating,
+                review.Text,
+                review.ImageUrl,
+                review.CreatedAt
+            });
+        }
 
     // Редактировать отзыв
     [HttpPut("{id}")]
@@ -155,7 +164,15 @@ public class ReviewsController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        return Ok(new { message = "Отзыв обновлён." });
+        return Ok(new
+        {
+            message = "Отзыв обновлён.",
+            review.Id,
+            review.Rating,
+            review.Text,
+            review.ImageUrl,
+            review.CreatedAt
+        });
     }
 
     // Удалить отзыв

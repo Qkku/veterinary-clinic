@@ -71,6 +71,22 @@ public class ImagesController : ControllerBase
                 oldImageUrl = groomer.ImageUrl;
                 break;
             }
+
+            case "reviews":
+                {
+                    var review = await _context.Reviews.FindAsync(id);
+
+                    if (review == null)
+                        return NotFound(new { message = "Отзыв не найден." });
+
+                    if (role != "Admin" &&
+                        (role != "Customer" || review.UserId != currentUserId))
+                        return Forbid();
+
+                    oldImageUrl = review.ImageUrl;
+                    break;
+                }
+
             case "services":
             case "portfolio":
             {
@@ -127,6 +143,9 @@ public class ImagesController : ControllerBase
                     break;
                 case "groomers":
                     (await _context.Groomers.FindAsync(id))!.ImageUrl = imageUrl;
+                    break;
+                case "reviews":
+                    (await _context.Reviews.FindAsync(id))!.ImageUrl = imageUrl;
                     break;
                 case "services":
                     (await _context.Services.FindAsync(id))!.ImageUrl = imageUrl;
