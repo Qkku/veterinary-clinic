@@ -211,8 +211,22 @@ public class ReviewsController : ControllerBase
     [HttpGet("public")]
     public async Task<IActionResult> GetPublicReviews()
     {
-        var rows = await _context.Reviews.Where(r => r.Status == "approved")
-            .OrderByDescending(r => r.CreatedAt).Select(r => new { r.Id, r.Rating, r.Text, r.CreatedAt, r.GroomerId, GroomerName = r.Groomer.Name, UserName = r.User.Name }).ToListAsync();
+        var rows = await _context.Reviews
+            .Where(r => r.Status == "approved")
+            .OrderByDescending(r => r.CreatedAt)
+            .Select(r => new
+            {
+                r.Id,
+                r.Rating,
+                r.Text,
+                r.ImageUrl,
+                r.CreatedAt,
+                r.GroomerId,
+                GroomerName = r.Groomer.Name,
+                UserName = r.User.Name
+            })
+            .ToListAsync();
+
         return Ok(rows);
     }
 
@@ -220,8 +234,23 @@ public class ReviewsController : ControllerBase
     [HttpGet("all")]
     public async Task<IActionResult> GetAllReviews()
     {
-        var rows = await _context.Reviews.OrderByDescending(r => r.CreatedAt)
-            .Select(r => new { r.Id, r.UserId, UserName = r.User.Name, r.GroomerId, GroomerName = r.Groomer.Name, r.Rating, r.Text, r.Status, r.CreatedAt }).ToListAsync();
+        var rows = await _context.Reviews
+            .OrderByDescending(r => r.CreatedAt)
+            .Select(r => new
+            {
+                r.Id,
+                r.UserId,
+                UserName = r.User.Name,
+                r.GroomerId,
+                GroomerName = r.Groomer.Name,
+                r.Rating,
+                r.Text,
+                r.ImageUrl,
+                r.Status,
+                r.CreatedAt
+            })
+            .ToListAsync();
+
         return Ok(rows);
     }
 
@@ -229,8 +258,24 @@ public class ReviewsController : ControllerBase
     [HttpGet("pending")]
     public async Task<IActionResult> GetPendingReviews()
     {
-        var rows = await _context.Reviews.Where(r => r.Status == "pending").OrderBy(r => r.CreatedAt)
-            .Select(r => new { r.Id, r.UserId, UserName = r.User.Name, r.GroomerId, GroomerName = r.Groomer.Name, r.Rating, r.Text, r.Status, r.CreatedAt }).ToListAsync();
+        var rows = await _context.Reviews
+            .Where(r => r.Status == "pending")
+            .OrderBy(r => r.CreatedAt)
+            .Select(r => new
+            {
+                r.Id,
+                r.UserId,
+                UserName = r.User.Name,
+                r.GroomerId,
+                GroomerName = r.Groomer.Name,
+                r.Rating,
+                r.Text,
+                r.ImageUrl,
+                r.Status,
+                r.CreatedAt
+            })
+            .ToListAsync();
+
         return Ok(rows);
     }
 

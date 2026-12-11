@@ -88,20 +88,30 @@ public class ImagesController : ControllerBase
                 }
 
             case "services":
-            case "portfolio":
-            {
-                if (role != "Admin") return Forbid();
-                if (category == "services")
                 {
+                    if (role != "Admin")
+                        return Forbid();
+
                     if (!await _context.Services.AnyAsync(s => s.Id == id))
                         return NotFound(new { message = "Услуга не найдена." });
+
+                    break;
                 }
-                else if (!await _context.Groomers.AnyAsync(g => g.Id == id))
+
+            case "portfolio":
                 {
-                    return NotFound(new { message = "Груммер не найден." });
+                  
+                    if (role != "Admin" &&
+                        (role != "Groomer" || id != currentUserId))
+                    {
+                        return Forbid();
+                    }
+
+                    if (!await _context.Groomers.AnyAsync(g => g.Id == id))
+                        return NotFound(new { message = "Грумер не найден." });
+
+                    break;
                 }
-                break;
-            }
             default:
                 return BadRequest(new { message = "Неизвестная категория изображения." });
         }

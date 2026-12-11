@@ -2,6 +2,7 @@ using GroomingSalon.API.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace GroomingSalon.API.Controllers;
 
@@ -33,26 +34,49 @@ public class GroomerPortfolioController : ControllerBase
         return Ok(photos);
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Groomer")]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> DeletePhoto(uint id)
     {
         var photo = await _context.GroomerPortfolios.FindAsync(id);
-        if (photo == null) return NotFound();
+
+        if (photo == null)
+            return NotFound(new { message = "Фотография не найдена." });
+
+        var role = User.FindFirstValue(ClaimTypes.Role);
+
+        if (role == "Groomer")
+        {
+            if (!uint.TryParse(
+                    User.FindFirstValue(ClaimTypes.NameIdentifier),
+                    out var currentGroomerId))
+            {
+                return Unauthorized();
+            }
+
+            // Грумер может удалить только фотографию из своего портфолио.
+            if (photo.GroomerId != currentGroomerId)
+                return Forbid();
+        }
 
         var imageUrl = photo.ImageUrl;
+
         _context.GroomerPortfolios.Remove(photo);
         await _context.SaveChangesAsync();
 
         const string prefix = "/uploads/portfolio/";
+
         if (imageUrl.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
         {
             var fileName = Path.GetFileName(imageUrl);
+
             var webRoot = _environment.WebRootPath;
+
             if (string.IsNullOrWhiteSpace(webRoot))
                 webRoot = Path.Combine(_environment.ContentRootPath, "wwwroot");
 
             var path = Path.Combine(webRoot, "uploads", "portfolio", fileName);
+
             if (System.IO.File.Exists(path))
                 System.IO.File.Delete(path);
         }
