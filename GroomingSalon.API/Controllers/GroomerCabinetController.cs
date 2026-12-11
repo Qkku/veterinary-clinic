@@ -1,9 +1,10 @@
 
-using System.Security.Claims;
 using GroomingSalon.API.Data;
+using GroomingSalon.API.DTOs.Groomers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace GroomingSalon.API.Controllers;
 
@@ -41,6 +42,7 @@ public class GroomerCabinetController : ControllerBase
                 g.ExperienceYears,
                 g.Specialization,
                 g.IsActive,
+                g.ImageUrl,
                 g.CreatedAt
             })
             .FirstOrDefaultAsync();
@@ -50,6 +52,51 @@ public class GroomerCabinetController : ControllerBase
 
         return Ok(groomer);
     }
+
+
+    // Изменение собственного профиля грумера
+    [HttpPut("me")]
+    public async Task<IActionResult> UpdateMyProfile(
+        UpdateMyGroomerProfileDto dto)
+    {
+        var idValue = User.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+
+        if (!uint.TryParse(idValue, out var groomerId))
+            return Unauthorized();
+
+        var groomer = await _context.Groomers
+            .FirstOrDefaultAsync(g => g.Id == groomerId);
+
+        if (groomer == null)
+            return NotFound(new { message = "Мастер не найден." });
+
+        groomer.Name = dto.Name.Trim();
+        groomer.Phone = dto.Phone?.Trim();
+        groomer.Age = dto.Age;
+        groomer.Education = dto.Education?.Trim();
+        groomer.ExperienceYears = dto.ExperienceYears;
+        groomer.Specialization = dto.Specialization?.Trim();
+
+        await _context.SaveChangesAsync();
+
+        return Ok(new
+        {
+            message = "Профиль мастера успешно обновлён.",
+            groomer.Id,
+            groomer.Name,
+            groomer.Email,
+            groomer.Phone,
+            groomer.Age,
+            groomer.Education,
+            groomer.ExperienceYears,
+            groomer.Specialization,
+            groomer.IsActive,
+            groomer.ImageUrl,
+            groomer.CreatedAt
+        });
+    }
+
 
 
     [HttpGet("schedule")]

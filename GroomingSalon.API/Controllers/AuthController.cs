@@ -205,6 +205,7 @@ public class AuthController : ControllerBase
                 u.Email,
                 u.Phone,
                 u.IsAdmin,
+                u.ImageUrl,
                 u.CreatedAt
             })
             .FirstOrDefaultAsync();

@@ -9,6 +9,7 @@ using GroomingSalon.API.Services;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.WebUtilities;
+using GroomingSalon.API.DTOs.Groomers;
 
 namespace GroomingSalon.API.Controllers;
 

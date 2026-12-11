@@ -2,14 +2,16 @@
 using GroomingSalon.API.Data;
 using GroomingSalon.API.DTOs;
 using GroomingSalon.API.Models;
+using GroomingSalon.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.AspNetCore.WebUtilities;
-using GroomingSalon.API.Services;
+using GroomingSalon.API.DTOs.Users;
 
 namespace GroomingSalon.API.Controllers;
 
@@ -75,6 +77,73 @@ public class UsersController : ControllerBase
 
         return user == null ? NotFound() : Ok(user);
     }
+
+
+    // Получение и изменение собственного профиля
+    [HttpGet("me")]
+    public async Task<IActionResult> GetMyProfile()
+    {
+        var idValue = User.FindFirstValue(
+            System.Security.Claims.ClaimTypes.NameIdentifier);
+
+        if (!uint.TryParse(idValue, out var userId))
+            return Unauthorized();
+
+        var user = await _context.Users
+            .Where(u => u.Id == userId)
+            .Select(u => new
+            {
+                u.Id,
+                u.Name,
+                u.Email,
+                u.Phone,
+                u.IsAdmin,
+                u.ImageUrl,
+                u.CreatedAt
+            })
+            .FirstOrDefaultAsync();
+
+        if (user == null)
+            return NotFound(new { message = "Пользователь не найден." });
+
+        return Ok(user);
+    }
+
+    [HttpPut("me")]
+    public async Task<IActionResult> UpdateMyProfile(
+        UpdateMyProfileDto dto)
+    {
+        var idValue = User.FindFirstValue(
+            System.Security.Claims.ClaimTypes.NameIdentifier);
+
+        if (!uint.TryParse(idValue, out var userId))
+            return Unauthorized();
+
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.Id == userId);
+
+        if (user == null)
+            return NotFound(new { message = "Пользователь не найден." });
+
+        user.Name = dto.Name.Trim();
+        user.Phone = dto.Phone?.Trim();
+
+        await _context.SaveChangesAsync();
+
+        return Ok(new
+        {
+            message = "Профиль успешно обновлён.",
+            user.Id,
+            user.Name,
+            user.Email,
+            user.Phone,
+            user.IsAdmin,
+            user.ImageUrl,
+            user.CreatedAt
+        });
+    }
+
+
 
     [HttpPost("register")]
     [AllowAnonymous]
