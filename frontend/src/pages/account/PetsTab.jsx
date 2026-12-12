@@ -3,9 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { createPet, deletePet, getMyPets, updatePet } from '@/api/endpoints';
 import { keys, saveWithPhoto, useApiMutation } from '@/api/hooks';
 import { assetUrl } from '@/config';
-import { breeds } from '@/lib/breeds';
+import { breedsByType } from '@/lib/breeds';
 import { formatYears } from '@/lib/format';
-import { petSize } from '@/lib/statuses';
+const petTypes = { cat: 'Кошка', dog: 'Собака' };
 import { Button } from '@/ui/Button';
 import { ConfirmDialog, Modal } from '@/ui/Modal';
 import { Field, ImagePicker } from '@/ui/form';
@@ -16,7 +16,7 @@ function PetForm({ pet, onDone }) {
     name: pet?.name ?? '',
     breed: pet?.breed ?? '',
     age: pet?.age ?? '',
-    size: pet?.size ?? '',
+    type: pet?.type ?? 'dog',
     notes: pet?.notes ?? '',
   });
   const [photo, setPhoto] = useState(null);
@@ -28,7 +28,7 @@ function PetForm({ pet, onDone }) {
         name: form.name.trim(),
         breed: form.breed.trim() || null,
         age: form.age === '' ? null : Number(form.age),
-        size: form.size || null,
+        type: form.type,
         notes: form.notes.trim() || null,
       };
       return saveWithPhoto(() => (pet ? updatePet(pet.id, body) : createPet(body)), { category: 'pets', file: photo });
@@ -37,7 +37,7 @@ function PetForm({ pet, onDone }) {
   );
 
   return (
-    <form
+    <form className="pet-editor"
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate();
@@ -47,14 +47,13 @@ function PetForm({ pet, onDone }) {
         <Field label="Кличка">
           {(props) => <input {...props} required maxLength={100} value={form.name} onChange={set('name')} />}
         </Field>
+        <Field label="Тип">{(props) => <select {...props} value={form.type} onChange={(e) => setForm(f => ({ ...f, type: e.target.value, breed: '' }))}><option value="dog">Собака</option><option value="cat">Кошка</option></select>}</Field>
         <Field label="Порода" hint="Выберите из списка или впишите свою">
           {(props) => (
             <>
-              <input {...props} list="breed-options" maxLength={100} value={form.breed} onChange={set('breed')} />
-              <datalist id="breed-options">
-                {breeds.map((b) => (
-                  <option key={b} value={b} />
-                ))}
+              <input {...props} list="pet-breed-options" maxLength={100} value={form.breed} onChange={set('breed')} placeholder="Введите или выберите породу" autoComplete="off" />
+              <datalist id="pet-breed-options">
+                {(breedsByType[form.type] ?? []).map(b => <option key={b} value={b} />)}
               </datalist>
             </>
           )}
@@ -63,21 +62,9 @@ function PetForm({ pet, onDone }) {
           <Field label="Возраст, лет">
             {(props) => <input {...props} type="number" min={0} max={40} step={1} value={form.age} onChange={set('age')} />}
           </Field>
-          <Field label="Размер">
-            {(props) => (
-              <select {...props} value={form.size} onChange={set('size')}>
-                <option value="">Не указан</option>
-                {Object.entries(petSize).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
         </div>
         <Field label="Особенности" hint="Аллергии, страхи, поведение — всё, что пригодится мастеру">
-          {(props) => <textarea {...props} rows={3} maxLength={1000} value={form.notes} onChange={set('notes')} />}
+          {(props) => <textarea {...props} rows={2} maxLength={1000} value={form.notes} onChange={set('notes')} />}
         </Field>
         <ImagePicker currentUrl={pet?.imageUrl} file={photo} onChange={setPhoto} />
       </fieldset>
@@ -122,8 +109,8 @@ export function PetsTab() {
     <>
       <div className="section-header">
         <h2>Питомцы</h2>
-        <Button size="sm" onClick={() => setEditing('new')}>
-          Добавить питомца
+        <Button className="pet-add" aria-label="Добавить питомца" title="Добавить питомца" onClick={() => setEditing('new')}>
+          +
         </Button>
       </div>
       <Notice message={message?.text} kind={message?.kind} onClose={() => setMessage(null)} />
@@ -137,7 +124,7 @@ export function PetsTab() {
                 <div>
                   <h3>{pet.name}</h3>
                   <p className="muted small">
-                    {[pet.breed, pet.age != null && formatYears(pet.age), petSize[pet.size]].filter(Boolean).join(' · ') ||
+                    {[pet.breed, pet.age != null && formatYears(pet.age), petTypes[pet.type]].filter(Boolean).join(' · ') ||
                       'Порода и возраст не указаны'}
                   </p>
                   {pet.notes && <p className="small">{pet.notes}</p>}

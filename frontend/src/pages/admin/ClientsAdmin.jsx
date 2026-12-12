@@ -75,7 +75,7 @@ export function ClientsAdmin() {
   return (
     <>
       <PageHeader title="Клиенты" />
-      <div className="filters">
+      <div className="filters client-filters">
         <input type="search" placeholder="Имя, email или телефон" aria-label="Поиск клиентов" value={search} onChange={(e) => setSearch(e.target.value)} />
         <label className="checkbox">
           <input type="checkbox" checked={onlyBanned} onChange={(e) => setOnlyBanned(e.target.checked)} />

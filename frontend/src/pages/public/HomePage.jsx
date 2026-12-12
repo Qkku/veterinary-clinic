@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { isActive, usePublicReviews, useServices } from '@/api/hooks';
 import { HeroSlider } from '@/features/catalog/HeroSlider';
-import { ReviewCard, ServiceCard } from '@/features/catalog/components';
+import { ReviewSlider, ServiceCard } from '@/features/catalog/components';
 import { ButtonLink } from '@/ui/Button';
 import { QueryState } from '@/ui/QueryState';
 
@@ -15,11 +15,11 @@ export function HomePage() {
         <div className="container hero-grid">
           <div>
             <h1>
-              Аккуратная стрижка без стресса для питомца
+              Забота о питомце<br />
+              <span className="hero-accent">с любовью.</span>
             </h1>
             <p className="lead">
-              Стрижём, купаем и вычёсываем собак и кошек. Выберите услугу, мастера и свободное время — запись
-              займёт пару минут.
+              Стрижка, купание и уход за шерстью. Запишите своего пушистого друга к нашим добрым мастерам — онлайн. ♥
             </p>
             <div className="actions">
               <ButtonLink to="/booking">Записаться онлайн</ButtonLink>
@@ -65,11 +65,7 @@ export function HomePage() {
         <h2>Отзывы клиентов</h2>
         <QueryState query={reviews} empty="Отзывов пока нет.">
           {(data) => (
-            <div className="grid grid-3">
-              {data.slice(0, 6).map((review) => (
-                <ReviewCard key={review.id} review={review} />
-              ))}
-            </div>
+            <ReviewSlider reviews={data} />
           )}
         </QueryState>
       </section>

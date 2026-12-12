@@ -22,11 +22,23 @@ export function shiftMonth(monthKey, delta) {
 }
 
 /** Part of a datetime interval that falls on `day`, in minutes from midnight. */
+
+/** Part of a datetime interval that falls on `day`, in minutes from midnight. */
 export function clipToDay(start, end, day) {
-  const from = datePart(start) < day ? 0 : minutesOf(timePart(start));
-  const to = datePart(end) > day ? 24 * 60 : minutesOf(timePart(end));
+  const startDate = datePart(start);
+  const endDate = datePart(end);
+
+  // Absence does not intersect the selected day.
+  if (endDate < day || startDate > day) {
+    return null;
+  }
+
+  const from = startDate < day ? 0 : minutesOf(timePart(start));
+  const to = endDate > day ? 24 * 60 : minutesOf(timePart(end));
+
   return from < to ? [from, to] : null;
 }
+
 
 /**
  * Working hours of one day: shift intervals minus absences.
@@ -49,7 +61,7 @@ export function workingIntervals(day, shifts = [], absences = []) {
   return intervals.sort((a, b) => a[0] - b[0]).map(([from, to]) => `${formatMinutes(from)}–${formatMinutes(to)}`);
 }
 
-const SHOWN_STATUSES = new Set(['booked', 'confirmed', 'completed']);
+const SHOWN_STATUSES = new Set(['booked', 'completed']);
 
 /** Appointments worth showing in a calendar: no cancelled or no-show visits. */
 export const calendarAppointments = (appointments = []) =>

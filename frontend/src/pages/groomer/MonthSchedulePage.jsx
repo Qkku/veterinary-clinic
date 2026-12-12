@@ -75,17 +75,15 @@ export function MonthSchedulePage() {
 
   return (
     <>
-      <PageHeader title={monthTitle.format(fromDateKey(month))}>
-        <Button variant="secondary" size="sm" aria-label="Предыдущий месяц" onClick={() => setMonth(shiftMonth(month, -1))}>
-          ←
-        </Button>
-        <Button variant="secondary" size="sm" onClick={() => setMonth(monthKeyOf(new Date()))}>
-          Сегодня
-        </Button>
-        <Button variant="secondary" size="sm" aria-label="Следующий месяц" onClick={() => setMonth(shiftMonth(month, 1))}>
-          →
-        </Button>
-      </PageHeader>
+      <PageHeader title="Расписание" />
+      <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, padding: 16, marginBottom: 16 }}>
+        <Button aria-label="Предыдущий месяц" onClick={() => setMonth(m => shiftMonth(m, -1))}>← Предыдущий месяц</Button>
+        <strong style={{ fontSize: '1.35rem', textTransform: 'capitalize' }}>{monthTitle.format(fromDateKey(month))}</strong>
+        <div className="actions">
+          <Button onClick={() => setMonth(m => shiftMonth(m, 1))}>Следующий месяц →</Button>
+          <Button variant="secondary" onClick={() => setMonth(monthKeyOf(new Date()))}>Сегодня</Button>
+        </div>
+      </div>
 
       <ErrorMessage error={failed?.error} onRetry={() => weekQueries.forEach((q) => q.isError && q.refetch())} />
       {pending && <Spinner label="Загружаем расписание…" />}

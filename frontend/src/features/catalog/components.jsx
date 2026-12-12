@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { assetUrl } from '@/config';
 import { formatUtcDay } from '@/lib/dates';
@@ -47,7 +48,7 @@ export function GroomerCard({ groomer, rating }) {
       </h3>
       <p className="muted">{groomer.specialization || 'Грумер'}</p>
       <RatingSummary rating={rating} />
-      {groomer.experienceYears != null && <p className="small">Опыт: {formatYears(groomer.experienceYears)}</p>}
+      {groomer.experienceYears != null && <p className="small">Стаж: {formatYears(groomer.experienceYears)}</p>}
       <ButtonLink to={`/booking?groomer=${groomer.id}`} variant="secondary" className="full">
         Выбрать время
       </ButtonLink>
@@ -55,16 +56,71 @@ export function GroomerCard({ groomer, rating }) {
   );
 }
 
-export function ReviewCard({ review, showGroomer = true }) {
+export function ReviewPhoto({ imageUrl }) {
+  if (!imageUrl) return null;
   return (
-    <article className="card review-card">
-      <PawRating value={review.rating} />
-      {review.text && <p className="review-text">{review.text}</p>}
-      <footer className="small muted">
-        {review.userName}
-        {showGroomer && review.groomerName && <> · мастер {review.groomerName}</>}
-        {review.createdAt && <> · {formatUtcDay(review.createdAt)}</>}
-      </footer>
+    <a href={assetUrl(imageUrl)} target="_blank" rel="noreferrer" className="review-photo-link">
+      <img src={assetUrl(imageUrl)} alt="Фотография к отзыву" className="review-photo" loading="lazy" />
+    </a>
+  );
+}
+
+export function ReviewCard({ review, showGroomer = true }) {
+  const hasPhoto = Boolean(review.imageUrl);
+  return (
+    <article className={`card review-card${hasPhoto ? ' review-card-with-photo' : ''}`}>
+      {hasPhoto && <ReviewPhoto imageUrl={review.imageUrl} />}
+      <div className="review-card-content">
+        <PawRating value={review.rating} />
+        {review.text && <p className="review-text">{review.text}</p>}
+        <footer className="small muted">
+          {review.userName}
+          {showGroomer && review.groomerName && <> · мастер {review.groomerName}</>}
+          {review.createdAt && <> · {formatUtcDay(review.createdAt)}</>}
+        </footer>
+      </div>
     </article>
+  );
+}
+
+export function ReviewSlider({ reviews, showGroomer = true }) {
+  const [page, setPage] = useState(0);
+  if (!reviews?.length) return null;
+
+  // Фотоотзыв занимает отдельную страницу; обычные отзывы группируются по два.
+  const pages = [];
+  for (let i = 0; i < reviews.length;) {
+    if (reviews[i].imageUrl) {
+      pages.push([reviews[i]]);
+      i += 1;
+    } else {
+      const group = [reviews[i]];
+      i += 1;
+      if (i < reviews.length && !reviews[i].imageUrl) {
+        group.push(reviews[i]);
+        i += 1;
+      }
+      pages.push(group);
+    }
+  }
+
+  const currentPage = Math.min(page, pages.length - 1);
+  const current = pages[currentPage];
+
+  return (
+    <div className="review-slider">
+      <div className={`review-slider-track${current.some((review) => review.imageUrl) ? ' has-photo' : ''}`}>
+        {current.map((review) => (
+          <ReviewCard key={review.id} review={review} showGroomer={showGroomer} />
+        ))}
+      </div>
+      {pages.length > 1 && (
+        <div className="review-slider-controls">
+          <button type="button" onClick={() => setPage((p) => (p - 1 + pages.length) % pages.length)} aria-label="Предыдущие отзывы">←</button>
+          <span>{currentPage + 1} / {pages.length}</span>
+          <button type="button" onClick={() => setPage((p) => (p + 1) % pages.length)} aria-label="Следующие отзывы">→</button>
+        </div>
+      )}
+    </div>
   );
 }

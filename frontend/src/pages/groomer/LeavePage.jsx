@@ -25,7 +25,9 @@ function LeaveRequestForm() {
     onSuccess: () => setReason(''),
   });
 
-  const valid = from >= earliest && to >= from && reason.trim().length > 0;
+  const duration = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
+  const maxEnd = from ? new Date(Date.parse(from) + 59 * 86400000).toISOString().slice(0, 10) : undefined;
+  const valid = duration <= 60 && from >= earliest && to >= from && reason.trim().length > 0;
 
   return (
     <form
@@ -37,6 +39,8 @@ function LeaveRequestForm() {
     >
       <h2>Новая заявка</h2>
       <p className="muted small">Отпуск согласуется заранее: начало — не раньше {formatDay(earliest)}.</p>
+      <p className="muted small">До 60 календарных дней за одну заявку и суммарно за календарный год.</p>
+      {duration > 60 && <Notice kind="error" message="Максимальная продолжительность отпуска — 60 дней." />}
       <fieldset disabled={send.isPending}>
         <div className="form-row">
           <Field label="Первый день">
@@ -55,7 +59,7 @@ function LeaveRequestForm() {
             )}
           </Field>
           <Field label="Последний день">
-            {(props) => <input {...props} type="date" required min={from} value={to} onChange={(e) => setTo(e.target.value)} />}
+            {(props) => <input {...props} type="date" required min={from} max={maxEnd} value={to} onChange={(e) => setTo(e.target.value)} />}
           </Field>
         </div>
         <Field label="Причина">
