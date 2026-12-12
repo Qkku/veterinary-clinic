@@ -43,9 +43,10 @@ function ServiceForm({ service, onDone }) {
   );
 
   return (
-    <form
+    <form className="compact-admin-form"
       onSubmit={(event) => {
         event.preventDefault();
+        if (form.description.trim().length < 50) { event.currentTarget.querySelector("textarea").focus(); return; }
         save.mutate();
       }}
     >
@@ -53,16 +54,16 @@ function ServiceForm({ service, onDone }) {
         <Field label="Название">
           {(props) => <input {...props} required maxLength={150} value={form.name} onChange={set('name')} />}
         </Field>
-        <Field label="Описание">
-          {(props) => <textarea {...props} rows={3} value={form.description} onChange={set('description')} />}
+        <Field label="Описание" hint={`${form.description.trim().length} / минимум 50 символов`}>
+          {(props) => <textarea {...props} rows={2} required minLength={50} value={form.description} onChange={set('description')} />}
         </Field>
         <div className="form-row">
           <Field label="Цена, ₽">
-            {(props) => <input {...props} type="number" required min={0} step={0.01} value={form.price} onChange={set('price')} />}
+            {(props) => <input {...props} type="number" required min={0} step={100} value={form.price} onChange={set('price')} />}
           </Field>
           <Field label="Длительность, мин">
             {(props) => (
-              <input {...props} type="number" required min={5} max={1440} step={5} value={form.durationMinutes} onChange={set('durationMinutes')} />
+              <input {...props} type="number" required min={30} max={1440} step={30} value={form.durationMinutes} onChange={set('durationMinutes')} />
             )}
           </Field>
         </div>

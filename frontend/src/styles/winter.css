@@ -1,0 +1,18 @@
+.hero-accent { color: var(--violet); }
+.winter-garland { display:flex; justify-content:space-around; height:18px; overflow:hidden; border-top:1px solid #a9a0c4; pointer-events:none; }
+.winter-garland i { flex:0 0 7px; height:10px; border-radius: 2px 2px 50% 50%; background:var(--bulb); box-shadow:0 1px 5px var(--bulb); margin-top:2px; }
+.winter-garland i:nth-child(2n) { margin-top:5px; }
+.site-main,.panel-main,.hero { background-image:url('../assets/winter-pattern.svg'); background-repeat:repeat; background-size:240px 200px; }
+.hero { background-color:#eef0fc; }
+.pet-add.btn { width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;font-size:27px;line-height:1; }
+.pet-editor .field { margin-bottom:8px; gap:4px; }
+.pet-editor .image-preview { max-height:72px;max-width:100px;object-fit:contain; }
+.pet-editor textarea { min-height:48px; }
+.pet-editor .form-row { grid-template-columns:1fr; }
+.modal:has(.pet-editor) { width:min(620px,96vw); }
+.modal:has(.pet-editor) .modal-body { padding:12px 20px; }
+.modal:has(.pet-editor) .modal-header { padding:10px 20px; }
+.consent-box { background:var(--page);border:1px solid #dedbea;border-radius:12px;padding:14px;margin:12px 0; }
+.consent-box label { display:flex;align-items:flex-start;gap:8px;font-size:14px; }
+.consent-box input { width:18px;height:18px;flex-shrink:0;accent-color:var(--violet); }
+.profile-avatar { width:100px;height:100px;object-fit:cover;border-radius:50%;margin:12px 0; }

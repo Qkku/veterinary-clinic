@@ -1,6 +1,5 @@
 const tone = {
   booked: 'info',
-  confirmed: 'info',
   pending: 'warning',
   completed: 'success',
   approved: 'success',

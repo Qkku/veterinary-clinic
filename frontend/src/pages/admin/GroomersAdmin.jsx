@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { createGroomer, deleteGroomer, deleteTimeOff, updateGroomer } from '@/api/endpoints';
+import { createGroomer, createTimeOff, deleteGroomer, deleteTimeOff, updateGroomer } from '@/api/endpoints';
 import { saveWithPhoto, useApiMutation } from '@/api/hooks';
 import { PortfolioGallery } from '@/features/catalog/PortfolioGallery';
 import { PageHeader } from '@/layouts/PanelLayout';
@@ -9,7 +9,7 @@ import { timeOffType } from '@/lib/statuses';
 import { Button } from '@/ui/Button';
 import { Portrait } from '@/ui/brand';
 import { ConfirmDialog, Modal } from '@/ui/Modal';
-import { Field, ImagePicker, PasswordInput } from '@/ui/form';
+import { Field, ImagePicker } from '@/ui/form';
 import { ErrorMessage, Notice, QueryState } from '@/ui/QueryState';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { adminKeys, groomerKeys, useAdminGroomers, useTimeOffs } from './data';
@@ -19,7 +19,7 @@ import { WeekCalendar } from './WeekCalendar';
 const accountStatus = { active: 'Работает', inactive: 'Не работает' };
 const numberOrNull = (value) => (value === '' || value == null ? null : Number(value));
 
-function GroomerForm({ groomer, onDone }) {
+function GroomerForm({ groomer, onDone, onSchedule }) {
   const [form, setForm] = useState({
     name: groomer?.name ?? '',
     email: groomer?.email ?? '',
@@ -29,7 +29,6 @@ function GroomerForm({ groomer, onDone }) {
     experienceYears: groomer?.experienceYears ?? '',
     education: groomer?.education ?? '',
     isActive: groomer?.isActive !== false,
-    password: '',
   });
   const [photo, setPhoto] = useState(null);
   const set = (field) => (event) => setForm((f) => ({ ...f, [field]: event.target.value }));
@@ -46,7 +45,7 @@ function GroomerForm({ groomer, onDone }) {
         education: form.education.trim() || null,
       };
       const request = groomer
-        ? () => updateGroomer(groomer.id, { ...body, isActive: form.isActive, password: form.password || null })
+        ? () => updateGroomer(groomer.id, { ...body, isActive: form.isActive })
         : () => createGroomer(body);
       return saveWithPhoto(request, { category: 'groomers', file: photo });
     },
@@ -54,7 +53,8 @@ function GroomerForm({ groomer, onDone }) {
   );
 
   return (
-    <form
+    <div className="compact-admin-form">
+    <form id="admin-groomer-details"
       onSubmit={(event) => {
         event.preventDefault();
         save.mutate();
@@ -62,7 +62,7 @@ function GroomerForm({ groomer, onDone }) {
     >
       {!groomer && <p className="muted small">Мастер получит письмо со ссылкой: по ней он сам задаст пароль.</p>}
       <fieldset disabled={save.isPending}>
-        <Field label="Имя">{(props) => <input {...props} required maxLength={100} value={form.name} onChange={set('name')} />}</Field>
+        <Field label="Имя и фамилия">{(props) => <input {...props} required maxLength={100} value={form.name} onChange={set('name')} />}</Field>
         <div className="form-row">
           <Field label="Email">{(props) => <input {...props} type="email" required maxLength={150} value={form.email} onChange={set('email')} />}</Field>
           <Field label="Телефон">{(props) => <input {...props} type="tel" maxLength={30} value={form.phone} onChange={set('phone')} />}</Field>
@@ -74,7 +74,7 @@ function GroomerForm({ groomer, onDone }) {
           <Field label="Стаж, лет">
             {(props) => <input {...props} type="number" min={0} max={100} value={form.experienceYears} onChange={set('experienceYears')} />}
           </Field>
-          <Field label="Возраст">{(props) => <input {...props} type="number" min={14} max={100} value={form.age} onChange={set('age')} />}</Field>
+          <Field label="Возраст">{(props) => <input {...props} type="number" min={18} required max={100} value={form.age} onChange={set('age')} />}</Field>
         </div>
         <Field label="Образование">{(props) => <input {...props} maxLength={255} value={form.education} onChange={set('education')} />}</Field>
         {groomer && (
@@ -83,23 +83,29 @@ function GroomerForm({ groomer, onDone }) {
               <input type="checkbox" checked={form.isActive} onChange={(e) => setForm((f) => ({ ...f, isActive: e.target.checked }))} />
               Работает: виден на сайте и может входить в кабинет
             </label>
-            <Field label="Новый пароль" hint="Оставьте пустым, чтобы не менять">
-              {(props) => <PasswordInput {...props} autoComplete="new-password" minLength={8} value={form.password} onChange={set('password')} />}
-            </Field>
+
           </>
         )}
         <ImagePicker currentUrl={groomer?.imageUrl} file={photo} onChange={setPhoto} />
       </fieldset>
+    </form>
+      {groomer && (
+        <section style={{ borderTop: '1px solid var(--line)', paddingTop: 16, marginTop: 16 }}>
+          <h3 style={{ margin: '0 0 12px' }}>Портфолио</h3>
+          <PortfolioGallery groomerId={groomer.id} editable />
+        </section>
+      )}
       <Notice message={save.error?.message} kind="error" />
-      <div className="actions actions-end">
+      <div className="actions actions-end" style={{ borderTop: '1px solid var(--line)', paddingTop: 16, marginTop: 20, flexWrap: 'wrap' }}>
         <Button variant="ghost" disabled={save.isPending} onClick={() => onDone(null)}>
           Отмена
         </Button>
-        <Button type="submit" disabled={save.isPending}>
+        {groomer && <Button variant="secondary" disabled={save.isPending} onClick={onSchedule}>Настроить график</Button>}
+        <Button type="submit" form="admin-groomer-details" disabled={save.isPending}>
           {save.isPending ? 'Сохраняем…' : groomer ? 'Сохранить' : 'Добавить и пригласить'}
         </Button>
       </div>
-    </form>
+    </div>
   );
 }
 
@@ -107,6 +113,10 @@ function Absences({ groomer }) {
   const timeOffs = useTimeOffs();
   const remove = useApiMutation((id) => deleteTimeOff(id), { invalidate: [adminKeys.timeOffs, ['slots']] });
   const today = todayKey();
+  const [adding,setAdding]=useState(false);
+  const [absence,setAbsence]=useState({startDatetime:'',endDatetime:'',type:'other',comment:''});
+  const add=useApiMutation(()=>createTimeOff({...absence,groomerId:groomer.id,startDatetime:absence.startDatetime+':00',endDatetime:absence.endDatetime+':00'}),{invalidate:[adminKeys.timeOffs,['slots']],onSuccess:()=>setAdding(false)});
+  const change=key=>e=>setAbsence(old=>({...old,[key]:e.target.value}));
 
   return (
     <QueryState query={timeOffs}>
@@ -136,7 +146,8 @@ function Absences({ groomer }) {
               ))}
             </ul>
             <ErrorMessage error={remove.error} />
-            <p className="muted small">Новые периоды появляются здесь после одобрения заявки мастера в разделе «Отпуска».</p>
+            <Button variant="secondary" onClick={()=>setAdding(!adding)}>{adding?'Отмена':'Добавить отсутствие'}</Button>
+            {adding&&<form onSubmit={e=>{e.preventDefault();if(absence.startDatetime<absence.endDatetime)add.mutate();}}><div className="form-row"><Field label="Начало">{p=><input {...p} type="datetime-local" required value={absence.startDatetime} onChange={change('startDatetime')}/>}</Field><Field label="Окончание">{p=><input {...p} type="datetime-local" required value={absence.endDatetime} onChange={change('endDatetime')}/>}</Field></div><Field label="Причина">{p=><select {...p} value={absence.type} onChange={change('type')}>{Object.entries(timeOffType).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>}</Field><Field label="Комментарий">{p=><input {...p} value={absence.comment} onChange={change('comment')}/>}</Field><Notice kind="error" message={absence.endDatetime&&absence.startDatetime>=absence.endDatetime?'Окончание должно быть позже начала.':add.error?.message}/><Button type="submit" disabled={add.isPending}>Сохранить отсутствие</Button></form>}
           </>
         );
       }}
@@ -145,7 +156,7 @@ function Absences({ groomer }) {
 }
 
 const panels = {
-  edit: { title: 'Данные мастера' },
+  edit: { title: 'Сведения о мастере', wide: false },
   schedule: { title: 'График работы', wide: true },
   absences: { title: 'Отсутствия' },
   portfolio: { title: 'Портфолио', wide: true },
@@ -202,16 +213,10 @@ export function GroomersAdmin() {
                 <StatusBadge value={g.isActive === false ? 'inactive' : 'active'} labels={accountStatus} />
                 <div className="actions">
                   <Button variant="secondary" size="sm" onClick={() => setOpen({ panel: 'edit', groomer: g })}>
-                    Данные
+                    Сведения
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => setOpen({ panel: 'schedule', groomer: g })}>
                     График
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => setOpen({ panel: 'absences', groomer: g })}>
-                    Отсутствия
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => setOpen({ panel: 'portfolio', groomer: g })}>
-                    Портфолио
                   </Button>
                   <Button variant="ghost" size="sm" onClick={() => setRemoving(g)}>
                     Удалить
@@ -225,10 +230,12 @@ export function GroomersAdmin() {
 
       {open && (
         <Modal title={open.groomer ? `${panel.title}: ${open.groomer.name}` : 'Новый мастер'} wide={panel.wide} onClose={() => setOpen(null)}>
-          {open.panel === 'edit' && <GroomerForm groomer={open.groomer} onDone={finishEditing} />}
+          {open.panel === 'edit' && <GroomerForm groomer={open.groomer} onDone={finishEditing} onSchedule={() => setOpen({panel: 'schedule', groomer: open.groomer})} />}
           {open.panel === 'schedule' && (
             <>
               <ScheduleEditor groomer={open.groomer} />
+              <h3>Отпуска и отсутствия</h3>
+              <Absences groomer={open.groomer} />
               <h3>Ближайшие недели</h3>
               <WeekCalendar groomers={[open.groomer]} />
             </>
@@ -240,7 +247,7 @@ export function GroomersAdmin() {
       {removing && (
         <ConfirmDialog
           title="Удалить мастера"
-          message={`Удалить ${removing.name} вместе с графиком и портфолио? Если у мастера есть записи, сервер не даст удалить — тогда снимите флажок «Работает» в его данных.`}
+          message={`Удалить ${removing.name} вместе с графиком и портфолио? Если у мастера есть записи, сервер не даст удалить — тогда снимите флажок «Работает» в его сведениях.`}
           confirmLabel="Удалить"
           mutation={remove}
           onConfirm={() => remove.mutate(removing)}

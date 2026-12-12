@@ -30,3 +30,6 @@ export const breeds = [
   'Шотландская вислоухая',
   'Шпиц',
 ];
+
+const cats = ['Абиссинская','Бенгальская','Британская короткошёрстная','Мейн-кун','Персидская','Рэгдолл','Сиамская','Сибирская','Сфинкс','Шотландская вислоухая'];
+export const breedsByType = { cat: [...cats, 'Беспородная','Метис'].sort((a,b)=>a.localeCompare(b,'ru')), dog: breeds.filter(b=>!cats.includes(b)).sort((a,b)=>a.localeCompare(b,'ru')) };

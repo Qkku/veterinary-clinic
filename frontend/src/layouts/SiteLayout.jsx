@@ -50,6 +50,7 @@ export function SiteLayout() {
             <HeaderActions />
           </div>
         </div>
+        <div className="winter-garland" aria-hidden="true">{Array.from({ length: 48 }, (_, i) => <i key={i} style={{ "--bulb": ["#e6a3b8", "#e8c56d", "#8abfba", "#a99be7"][i % 4] }} />)}</div>
       </header>
 
       <main className="site-main">

@@ -7,6 +7,7 @@ import { reviewStatus } from '@/lib/statuses';
 import { Button } from '@/ui/Button';
 import { ConfirmDialog } from '@/ui/Modal';
 import { PawRating } from '@/ui/Paws';
+import { ReviewPhoto } from '@/features/catalog/components';
 import { Notice, QueryState } from '@/ui/QueryState';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { BanDialog } from './ClientsAdmin';
@@ -60,7 +61,8 @@ export function ReviewsAdmin() {
               {shown.map((r) => {
                 const user = author(r);
                 return (
-                  <article key={r.id} className="card review-card">
+                  <article key={r.id} className={`card review-card${r.imageUrl ? ' review-card-with-photo' : ''}`}>
+                    {r.imageUrl && <ReviewPhoto imageUrl={r.imageUrl} />}
                     <div className="appointment-head">
                       <PawRating value={r.rating} />
                       <StatusBadge value={r.status} labels={reviewStatus} />

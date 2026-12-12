@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { createAppointment, getAvailableSlots, getMyPets } from '@/api/endpoints';
+import { createAppointment, getAvailableSlots, getMyPets, getMyAppointments } from '@/api/endpoints';
 import { isActive, keys, useApiMutation, useGroomers, useServices } from '@/api/hooks';
 import { addDays, addMonthsKey, formatDay, formatShortDay, todayKey } from '@/lib/dates';
 import { formatRub, plural } from '@/lib/format';
@@ -60,17 +60,30 @@ export function BookingPage() {
     ...slotsQuery(date, serviceId, mode === 'groomer' ? groomerId : undefined),
     enabled: Boolean(date && serviceId && (mode === 'time' || groomerId)),
   });
-  const slots = upcoming(slotsForDate.data, date);
+  const appointments = useQuery({ queryKey: keys.myAppointments, queryFn: getMyAppointments });
+  const overlaps = (slotTime, list) => {
+    const start = new Date(`${date}T${slotTime}:00`).getTime();
+    const end = start + Number(service?.durationMinutes) * 60000;
+    return list.some(a => a.status === 'booked' && new Date(a.startDatetime).getTime() < end && new Date(a.endDatetime).getTime() > start);
+  };
+  const slots = upcoming(slotsForDate.data, date).filter(s => !overlaps(s.time, appointments.data ?? []));
   const selectedSlot = slots.find((slot) => slot.time === time);
   const groomersAtTime = selectedSlot?.groomers ?? [];
 
-  const book = useApiMutation(createAppointment, {
+  const book = useApiMutation(async (dto) => {
+    const existing = await getMyAppointments();
+    if (overlaps(time, existing)) throw new Error('У вас уже есть запись на это время. Выберите другое время.');
+    const chosen = dto.groomerId || groomersAtTime[0]?.id;
+    if (!chosen) throw new Error('Нет свободного мастера.');
+    const result = await createAppointment({ ...dto, groomerId: Number(chosen) });
+    return { ...result, groomerId: chosen };
+  }, {
     invalidate: [keys.myAppointments],
-    onSuccess: () =>
+    onSuccess: (result) =>
       navigate('/booking/success', {
         state: {
           service: service?.name,
-          groomer: groomerName(groomerId),
+          groomer: groomerName(result.groomerId),
           pet: pets.data?.find((p) => String(p.id) === petId)?.name,
           date,
           time,
@@ -80,6 +93,7 @@ export function BookingPage() {
 
   function resetSchedule() {
     setTime('');
+    if (mode === 'time') setGroomerId('');
     book.reset();
   }
 
@@ -94,6 +108,7 @@ export function BookingPage() {
 
   function submit(event) {
     event.preventDefault();
+    if (!canSubmit) return;
     book.mutate(
       {
         serviceId: Number(serviceId),
@@ -112,7 +127,7 @@ export function BookingPage() {
     );
   }
 
-  const canSubmit = Boolean(serviceId && groomerId && date && time && petId) && !book.isPending;
+  const canSubmit = Boolean(serviceId && (mode === 'time' || groomerId) && date && selectedSlot && petId) && (mode !== 'time' || !groomerId || groomersAtTime.some(g => String(g.id) === groomerId)) && appointments.isSuccess && !book.isPending;
 
   const serviceField = (
     <Field label="Услуга">
@@ -159,7 +174,7 @@ export function BookingPage() {
               onClick={() => {
                 setTime(slot.time);
                 book.reset();
-                if (mode === 'time') setGroomerId(slot.groomers.length === 1 ? String(slot.groomers[0].id) : '');
+                if (mode === 'time') setGroomerId('');
               }}
             >
               {slot.time}
@@ -175,6 +190,7 @@ export function BookingPage() {
       <h1>Онлайн-запись</h1>
       <div className="booking-layout">
         <form className="card booking-form" onSubmit={submit}>
+          {appointments.isError && <ErrorMessage error={appointments.error} onRetry={appointments.refetch} />}
           <div className="segmented" role="group" aria-label="Способ записи">
             <button type="button" aria-pressed={mode === 'time'} onClick={() => changeMode('time')}>
               <strong>По дате</strong>
@@ -212,8 +228,8 @@ export function BookingPage() {
               {time && (
                 <Field label="Мастер">
                   {(props) => (
-                    <select {...props} required value={groomerId} onChange={(e) => setGroomerId(e.target.value)}>
-                      <option value="">Выберите мастера</option>
+                    <select {...props} value={groomerId} onChange={(e) => setGroomerId(e.target.value)}>
+                      <option value="">Любой свободный мастер</option>
                       {groomersAtTime.map((g) => (
                         <option key={g.id} value={g.id}>
                           {g.name}
@@ -343,7 +359,7 @@ export function BookingPage() {
             <dt>Услуга</dt>
             <dd>{service ? `${service.name}, ${formatRub(service.price)}` : '—'}</dd>
             <dt>Мастер</dt>
-            <dd>{groomerName(groomerId) ?? '—'}</dd>
+            <dd>{groomerName(groomerId) ?? (mode === 'time' ? 'Любой свободный мастер' : '—')}</dd>
             <dt>Когда</dt>
             <dd>{date ? `${formatDay(date)}${time ? `, ${time}` : ''}` : '—'}</dd>
             {service && (

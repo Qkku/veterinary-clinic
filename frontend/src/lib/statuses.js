@@ -2,7 +2,6 @@
 
 export const appointmentStatus = {
   booked: 'Запланирована',
-  confirmed: 'Подтверждена',
   completed: 'Завершена',
   cancelled: 'Отменена',
   no_show: 'Неявка',
@@ -33,4 +32,4 @@ export const petSize = {
 };
 
 /** Appointments that occupy the groomer's time. */
-export const isActiveAppointment = (a) => a.status === 'booked' || a.status === 'confirmed';
+export const isActiveAppointment = (a) => a.status === 'booked';

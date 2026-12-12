@@ -6,7 +6,7 @@ import { isActiveAppointment } from '@/lib/statuses';
 
 export const useMyAppointments = () => useQuery({ queryKey: keys.myAppointments, queryFn: getMyAppointments });
 
-/** Booked/confirmed and not started yet. Everything else belongs to the history. */
+/** Booked and not started yet. Everything else belongs to the history. */
 export const isUpcoming = (a, now = new Date()) => isActiveAppointment(a) && parseLocal(a.startDatetime) > now;
 
 export const byStartAsc = (a, b) => String(a.startDatetime).localeCompare(String(b.startDatetime));

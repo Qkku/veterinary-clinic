@@ -24,6 +24,7 @@ export function RegisterPage() {
   const { status, role } = useAuth();
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState({});
+  const [consent, setConsent] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const mutation = useApiMutation(register);
 
@@ -53,6 +54,7 @@ export function RegisterPage() {
 
   function submit(event) {
     event.preventDefault();
+    if (!consent) return;
     setSubmitted(true);
     const found = validate(form);
     setErrors(found);
@@ -87,8 +89,9 @@ export function RegisterPage() {
             {(props) => <PasswordInput {...props} autoComplete="new-password" value={form.repeat} onChange={change('repeat')} />}
           </Field>
         </fieldset>
+        <div className="consent-box"><strong>Обработка персональных данных</strong><p className="small muted">Для регистрации и онлайн-записи мы используем ваши имя, телефон и email.</p><label><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Я согласна(ен) на обработку персональных данных для регистрации и записи на услуги.</label></div>
         <Notice message={mutation.error?.message} kind="error" />
-        <Button type="submit" className="full" disabled={mutation.isPending}>
+        <Button type="submit" className="full" disabled={mutation.isPending || !consent}>
           {mutation.isPending ? 'Создаём аккаунт…' : 'Зарегистрироваться'}
         </Button>
         <p className="muted center small">

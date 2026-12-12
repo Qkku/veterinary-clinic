@@ -196,3 +196,6 @@ legend {
     animation: none !important;
   }
 }
+
+/* Keep page width stable when search results become shorter. */
+html { overflow-y: scroll; scrollbar-gutter: stable; }

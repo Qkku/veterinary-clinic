@@ -22,7 +22,10 @@ function shiftsOn(day, schedules = []) {
 }
 
 /** Week grid: rows are groomers, columns are days. Read-only. */
-export function WeekCalendar({ groomers }) {
+export function WeekCalendar({ groomers: allGroomers }) {
+  const [search, setSearch] = useState('');
+  const words = search.toLocaleLowerCase('ru').trim().split(/\s+/).filter(Boolean);
+  const groomers = allGroomers.filter(g => words.every(w => g.name.toLocaleLowerCase('ru').split(/\s+/).some(n => n.startsWith(w))));
   const [monday, setMonday] = useState(() => startOfWeek(todayKey()));
   const days = weekDays(monday);
   const today = todayKey();
@@ -44,22 +47,24 @@ export function WeekCalendar({ groomers }) {
 
   return (
     <div className="week-calendar">
-      <div className="week-nav">
-        <Button variant="secondary" size="sm" aria-label="Предыдущая неделя" onClick={() => setMonday(addDays(monday, -7))}>
-          ←
+      <div className="week-nav card" style={{ padding: 16, gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+        {allGroomers.length > 1 && <input type="search" aria-label="Поиск мастера" placeholder="Имя или фамилия мастера" value={search} onChange={e => setSearch(e.target.value)} />}
+        <Button aria-label="Предыдущая неделя" onClick={() => setMonday(addDays(monday, -7))}>
+          ← Предыдущая неделя
         </Button>
-        <strong>
+        <strong style={{ fontSize: '1.2rem' }}>
           {formatShortDay(days[0])} — {formatShortDay(days[6])}
         </strong>
-        <Button variant="secondary" size="sm" aria-label="Следующая неделя" onClick={() => setMonday(addDays(monday, 7))}>
-          →
+        <Button aria-label="Следующая неделя" onClick={() => setMonday(addDays(monday, 7))}>
+          Следующая неделя →
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => setMonday(startOfWeek(today))}>
+        <Button variant="secondary" onClick={() => setMonday(startOfWeek(today))}>
           Текущая неделя
         </Button>
       </div>
 
       <ErrorMessage error={error} />
+      {!groomers.length && <p>Мастера не найдены.</p>}
       {loading ? (
         <Spinner label="Загружаем расписание…" />
       ) : (
@@ -85,7 +90,7 @@ export function WeekCalendar({ groomers }) {
                     const visits = calendarAppointments(appointments.data).filter((a) => a.groomerId === g.id && datePart(a.startDatetime) === day);
                     return (
                       <td key={day} className={hours.length ? undefined : 'off'}>
-                        <small className="muted">{hours.length ? hours.join(', ') : 'Выходной'}</small>
+                        {(hours.length > 0 || !absences.length) && <small className="muted">{hours.length ? hours.map(h => <span className="shift-line" key={h}>{h}</span>) : '—'}</small>}
                         {absences.map((t) => (
                           <small key={t.id} className="badge badge-warning">
                             {timeOffType[t.type] ?? 'Отсутствие'}
@@ -93,7 +98,7 @@ export function WeekCalendar({ groomers }) {
                         ))}
                         {visits.map((a) => (
                           <small key={a.id} className={a.status === 'completed' ? 'event event-done' : 'event'} title={`${a.customerName} · ${a.petName}`}>
-                            {timePart(a.startDatetime)}–{timePart(a.endDatetime)} {a.serviceName}
+                            {timePart(a.startDatetime)}–{timePart(a.endDatetime)} <span className="shift-line">{a.serviceName}</span>
                           </small>
                         ))}
                       </td>

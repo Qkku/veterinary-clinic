@@ -6,6 +6,7 @@ import { formatUtcDay } from '@/lib/dates';
 import { Button } from '@/ui/Button';
 import { ConfirmDialog } from '@/ui/Modal';
 import { PawRating } from '@/ui/Paws';
+import { ReviewPhoto } from '@/features/catalog/components';
 import { QueryState } from '@/ui/QueryState';
 
 export function ReviewsTab() {
@@ -23,7 +24,8 @@ export function ReviewsTab() {
         {(data) => (
           <div className="stack">
             {data.map((review) => (
-              <article key={review.id} className="card review-card">
+              <article key={review.id} className={`card review-card${review.imageUrl ? ' review-card-with-photo' : ''}`}>
+                {review.imageUrl && <ReviewPhoto imageUrl={review.imageUrl} />}
                 <div className="appointment-head">
                   <strong>Мастер {review.groomerName}</strong>
                   <PawRating value={review.rating} />

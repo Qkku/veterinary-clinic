@@ -11,6 +11,7 @@ import { GroomerPage } from '@/pages/public/GroomerPage';
 import { NotFoundPage } from '@/pages/public/NotFoundPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { ResetPasswordPage } from "@/pages/auth/ResetPasswordPage";
 import { ConfirmEmailPage } from '@/pages/auth/ConfirmEmailPage';
 import { ActivateGroomerPage } from '@/pages/auth/ActivateGroomerPage';
 import { BookingPage } from '@/pages/booking/BookingPage';
@@ -47,6 +48,7 @@ export function AppRoutes() {
             <Route path="groomers/:id" element={<GroomerPage />} />
             <Route path="login" element={<LoginPage />} />
             <Route path="register" element={<RegisterPage />} />
+            <Route path="reset-password" element={<ResetPasswordPage />} />
             <Route path="confirm-email" element={<ConfirmEmailPage />} />
             <Route path="verify-email" element={<ConfirmEmailPage />} />
             <Route path="activate-groomer" element={<ActivateGroomerPage />} />
@@ -56,6 +58,7 @@ export function AppRoutes() {
               <Route path="booking/success" element={<BookingSuccessPage />} />
               <Route path="account" element={<AccountLayout />}>
                 <Route index element={<ProfileTab />} />
+                <Route path="edit" element={<ProfileTab editingPage />} />
                 <Route path="pets" element={<PetsTab />} />
                 <Route path="appointments" element={<AppointmentsTab />} />
                 <Route path="history" element={<HistoryTab />} />

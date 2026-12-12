@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getAllAppointments, setAppointmentStatus } from '@/api/endpoints';
 import { useApiMutation } from '@/api/hooks';
@@ -15,7 +15,6 @@ import { adminKeys, useAdminGroomers, useUsers } from './data';
 const initialFilters = { dateFrom: todayKey(), dateTo: '', groomerId: '', status: '', search: '' };
 
 const actions = {
-  confirmed: { title: 'Подтвердить запись', label: 'Подтвердить', danger: false, text: () => 'Запись получит статус «Подтверждена».' },
   cancelled: {
     title: 'Отменить запись',
     label: 'Отменить запись',
@@ -33,9 +32,8 @@ const actions = {
 function availableActions(a, now = new Date()) {
   const started = parseLocal(a.startDatetime) <= now;
   const list = [];
-  if (a.status === 'booked' && !started) list.push('confirmed');
   if (isActiveAppointment(a)) list.push('cancelled');
-  if (started && ['booked', 'confirmed', 'completed'].includes(a.status)) list.push('no_show');
+  if (started && ['booked', 'completed'].includes(a.status)) list.push('no_show');
   return list;
 }
 
@@ -70,6 +68,10 @@ export function AppointmentsAdmin() {
   const users = useUsers();
   const [draft, setDraft] = useState(initialFilters);
   const [filters, setFilters] = useState(initialFilters);
+  useEffect(() => {
+    const timer = setTimeout(() => setFilters(draft), 250);
+    return () => clearTimeout(timer);
+  }, [draft]);
   const [details, setDetails] = useState(null);
   const [pending, setPending] = useState(null); // { appointment, status }
   const [client, setClient] = useState(null);
@@ -79,6 +81,7 @@ export function AppointmentsAdmin() {
   const appointments = useQuery({
     queryKey: [...adminKeys.appointments, filters],
     queryFn: ({ signal }) => getAllAppointments(filters, { signal }),
+    refetchInterval: 30000,
   });
 
   const changeStatus = useApiMutation(({ appointment, status }) => setAppointmentStatus(appointment.id, status), {
@@ -100,7 +103,7 @@ export function AppointmentsAdmin() {
         className="filters"
         onSubmit={(event) => {
           event.preventDefault();
-          setFilters(draft);
+
         }}
       >
         <label>
@@ -135,9 +138,6 @@ export function AppointmentsAdmin() {
           Поиск
           <input type="search" placeholder="Клиент, телефон, питомец, услуга" value={draft.search} onChange={set('search')} />
         </label>
-        <Button type="submit" size="sm">
-          Показать
-        </Button>
         <Button
           variant="ghost"
           size="sm"
